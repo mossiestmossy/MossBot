@@ -86,8 +86,10 @@ module.exports = {
                 '🟢 Common Pack — 2 cards — 100 MossCoins\n' +
                 '🔵 Rare Pack — 3 cards — 250 MossCoins\n' +
                 '🟣 Main Pack — 5 cards — 500 MossCoins\n' +
-                '🟡 God Pack — 4 cards — 1,000 MossCoins',
-            components: [row]
+                '🟡 God Pack — 4 cards — 1,000 MossCoins\n\n' +
+                '⏳ This shop disappears after 60 seconds.',
+            components: [row],
+            ephemeral: true
         });
 
         const shopMessage = await interaction.fetchReply();
@@ -114,7 +116,7 @@ module.exports = {
             if (user.coins < pack.price) {
                 return i.reply({
                     content:
-                        `You need **${pack.price} MossCoins** to buy this pack!\n` +
+                        `You need **${pack.price} MossCoins**!\n` +
                         `You currently have **${user.coins} MossCoins**.`,
                     ephemeral: true
                 });
@@ -122,50 +124,62 @@ module.exports = {
 
             await i.deferUpdate();
 
-            economy.addCoins(i.user.id, -pack.price);
+            try {
+                const selectedCards = [];
 
-            const attachments = [];
-            const cardDescriptions = [];
+                // Select all cards before charging the player.
+                for (let index = 0; index < pack.amount; index++) {
+                    const category = getRandomCategory(packKey);
+                    const card = cardSystem.getRandomCard(category);
+                    selectedCards.push(card);
+                }
 
-            for (let index = 0; index < pack.amount; index++) {
-                const category = getRandomCategory(packKey);
-                const card = cardSystem.getRandomCard(category);
+                // Deduct coins and add cards.
+                economy.addCoins(i.user.id, -pack.price);
 
-                economy.addCard(i.user.id, card.id);
+                const attachments = [];
+                const descriptions = [];
 
-                const imagePath = cardSystem.getCardImage(card);
-                const attachmentName = `card_${index + 1}.png`;
+                for (let index = 0; index < selectedCards.length; index++) {
+                    const card = selectedCards[index];
 
-                attachments.push(
-                    new AttachmentBuilder(imagePath, {
-                        name: attachmentName
-                    })
-                );
+                    economy.addCard(i.user.id, card.id);
 
-                cardDescriptions.push(
-                    `**${index + 1}. ${card.name}** — ${card.category.toUpperCase()}`
-                );
+                    const imagePath = cardSystem.getCardImage(card);
+
+                    attachments.push(
+                        new AttachmentBuilder(imagePath, {
+                            name: `card_${index + 1}.png`
+                        })
+                    );
+
+                    descriptions.push(
+                        `**${index + 1}. ${card.name}** — ${card.category.toUpperCase()}`
+                    );
+                }
+
+                // Public card reveal!
+                await i.channel.send({
+                    content:
+                        `🌼 **${i.user.username} opened a ${pack.name}!**\n\n` +
+                        descriptions.join('\n') +
+                        `\n\n🪙 Spent: **${pack.price} MossCoins**`,
+                    files: attachments
+                });
+
+            } catch (error) {
+                console.error('Shop error:', error);
+
+                await i.followUp({
+                    content: 'Something went wrong opening this pack. Please contact an administrator.',
+                    ephemeral: true
+                });
             }
-
-            await i.followUp({
-                content:
-                    `🌼 **${pack.name} opened!**\n\n` +
-                    cardDescriptions.join('\n') +
-                    `\n\n🪙 Spent: **${pack.price} MossCoins**`,
-                files: attachments
-            });
         });
 
         collector.on('end', async () => {
-            const disabledRow = new ActionRowBuilder().addComponents(
-                row.components.map(button =>
-                    ButtonBuilder.from(button).setDisabled(true)
-                )
-            );
-
-            await shopMessage.edit({
-                components: [disabledRow]
-            }).catch(() => {});
+            // Remove the shop completely.
+            await shopMessage.delete().catch(() => {});
         });
     }
 };
