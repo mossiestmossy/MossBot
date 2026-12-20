@@ -1,76 +1,91 @@
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
-const cards = require('./cards');
 const economy = require('./economy');
+const cards = require('./cards');
 
-const dataFolder = path.join(__dirname, '..', 'data');
-
+const root = path.join(__dirname, '..');
+const dataFolder = path.join(root, 'data');
 const packsFile = path.join(dataFolder, 'packs.json');
 const specialShopFile = path.join(dataFolder, 'specialshop.json');
+const economyFile = path.join(dataFolder, 'economy.json');
+
+fs.mkdirSync(dataFolder, { recursive: true });
 
 function readJSON(file, fallback) {
-    fs.mkdirSync(dataFolder, { recursive: true });
-
     if (!fs.existsSync(file)) {
         writeJSON(file, fallback);
         return fallback;
     }
 
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    try {
+        return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+        throw new Error(`Could not read ${path.basename(file)}. Check its JSON format.`);
+    }
 }
 
 function writeJSON(file, data) {
-    fs.mkdirSync(dataFolder, { recursive: true });
-
     const temporary = `${file}.tmp`;
 
-    fs.writeFileSync(
-        temporary,
-        JSON.stringify(data, null, 2)
-    );
-
+    fs.writeFileSync(temporary, JSON.stringify(data, null, 2));
     fs.renameSync(temporary, file);
 }
 
-function getPacks() {
-    return readJSON(packsFile, {
-        packs: {
-            common: {
-                name: 'Common Pack',
-                price: 100,
-                amount: 2,
-                enabled: true,
-                odds: []
-            },
-            rare: {
-                name: 'Rare Pack',
-                price: 250,
-                amount: 3,
-                enabled: true,
-                odds: []
-            },
-            main: {
-                name: 'Main Pack',
-                price: 500,
-                amount: 5,
-                enabled: true,
-                odds: []
-            },
-            god: {
-                name: 'God Pack',
-                price: 1000,
-                amount: 4,
-                enabled: true,
-                odds: []
-            }
+// DEFAULT PACKS
+// These preserve the original shop settings and odds.
+const defaultPacks = {
+    packs: {
+        common: {
+            name: 'Common Pack',
+            price: 100,
+            amount: 2,
+            enabled: true,
+            odds: [
+                { category: 'normal', chance: 100 }
+            ]
+        },
+        rare: {
+            name: 'Rare Pack',
+            price: 250,
+            amount: 3,
+            enabled: true,
+            odds: [
+                { category: 'normal', chance: 95 },
+                { category: 'mains', chance: 5 }
+            ]
+        },
+        main: {
+            name: 'Main Pack',
+            price: 500,
+            amount: 5,
+            enabled: true,
+            odds: [
+                { category: 'mains', chance: 100 }
+            ]
+        },
+        god: {
+            name: 'God Pack',
+            price: 1000,
+            amount: 4,
+            enabled: true,
+            odds: [
+                { category: 'normal', chance: 49 },
+                { category: 'mains', chance: 49 },
+                { category: 'lethals', chance: 2 }
+            ]
         }
-    });
+    }
+};
+
+function getPacks() {
+    return readJSON(packsFile, defaultPacks);
 }
 
 function savePacks(data) {
     writeJSON(packsFile, data);
+    return data;
 }
 
 function getSpecialShop() {
@@ -82,36 +97,29 @@ function getSpecialShop() {
 
 function saveSpecialShop(data) {
     writeJSON(specialShopFile, data);
+    return data;
 }
 
 // ECONOMY MANAGEMENT
-
 function giveCoins(userId, amount) {
-    if (!Number.isInteger(amount) || amount < 1) {
-        throw new Error('Amount must be a positive whole number.');
-    }
-
+    validateAmount(amount);
     return economy.addCoins(userId, amount);
 }
 
 function removeCoins(userId, amount) {
-    if (!Number.isInteger(amount) || amount < 1) {
-        throw new Error('Amount must be a positive whole number.');
-    }
+    validateAmount(amount);
 
     const user = economy.getUser(userId);
 
     if (user.coins < amount) {
-        throw new Error('The player does not have enough MossCoins.');
+        throw new Error('That player does not have enough MossCoins.');
     }
 
     return economy.addCoins(userId, -amount);
 }
 
 function setCoins(userId, amount) {
-    if (!Number.isInteger(amount) || amount < 0) {
-        throw new Error('Balance must be a non-negative whole number.');
-    }
+    validateAmount(amount);
 
     const data = economy.loadData();
 
@@ -124,82 +132,159 @@ function setCoins(userId, amount) {
     }
 
     data.users[userId].coins = amount;
-
-    const file = path.join(dataFolder, 'economy.json');
-    writeJSON(file, data);
+    writeJSON(economyFile, data);
 
     return amount;
 }
 
-function giveCard(userId, cardId, amount = 1) {
-    if (!Number.isInteger(amount) || amount < 1) {
-        throw new Error('Amount must be a positive whole number.');
-    }
-
-    if (!cards.getCardById(cardId)) {
-        throw new Error('Card does not exist.');
-    }
-
-    for (let i = 0; i < amount; i++) {
-        economy.addCard(userId, cardId);
-    }
-}
-
-function removePlayerCard(userId, cardId, amount = 1) {
-    if (!cards.getCardById(cardId)) {
-        throw new Error('Card does not exist.');
-    }
-
-    if (!economy.removeCard(userId, cardId, amount)) {
-        throw new Error('The player does not own enough copies.');
+function validateAmount(amount, minimum = 0, maximum = 1000000000) {
+    if (
+        !Number.isSafeInteger(amount) ||
+        amount < minimum ||
+        amount > maximum
+    ) {
+        throw new Error(`Amount must be a whole number between ${minimum} and ${maximum}.`);
     }
 }
 
 // CARD MANAGEMENT
+function giveCard(userId, cardId, amount = 1) {
+    validateAmount(amount, 1, 100);
+
+    const card = cards.getCardById(cardId);
+
+    if (!card) {
+        throw new Error('Card not found.');
+    }
+
+    for (let i = 0; i < amount; i++) {
+        economy.addCard(userId, card.id);
+    }
+
+    return card;
+}
+
+function removePlayerCard(userId, cardId, amount = 1) {
+    validateAmount(amount, 1, 100);
+
+    const card = cards.getCardById(cardId);
+
+    if (!card) {
+        throw new Error('Card not found.');
+    }
+
+    if (!economy.removeCard(userId, card.id, amount)) {
+        throw new Error('The player does not own enough copies of that card.');
+    }
+
+    return card;
+}
 
 function getAllCards() {
     return cards.getAllCards();
 }
 
 function createCard(details) {
-    if (!details.name || !details.category || !details.image) {
-        throw new Error('Name, category and image are required.');
+    if (!details || !details.name || !details.category) {
+        throw new Error('Card name and category are required.');
     }
 
-    const allowed = ['normal', 'mains', 'lethals', 'special'];
+    const category = details.category.toLowerCase();
 
-    if (!allowed.includes(details.category)) {
+    if (!['normal', 'mains', 'lethals', 'special'].includes(category)) {
         throw new Error('Invalid card category.');
     }
 
-    return cards.addCardDefinition(details);
+    const name = details.name.trim();
+
+    if (!name) {
+        throw new Error('Card name cannot be empty.');
+    }
+
+    const image = details.image ||
+        `${category}/placeholder.png`;
+
+    return cards.addCardDefinition({
+        name,
+        displayName: details.displayName?.trim() || name,
+        category,
+        edition: details.edition?.trim() || 'standard',
+        image
+    });
 }
 
 function editCard(cardId, changes) {
-    if (!cards.getCardById(cardId)) {
+    const existing = cards.getCardById(cardId);
+
+    if (!existing) {
         throw new Error('Card not found.');
     }
 
-    return cards.updateCardDefinition(cardId, changes);
-}
+    const allowed = {};
 
-function deleteCard(cardId) {
-    if (!cards.getCardById(cardId)) {
-        throw new Error('Card not found.');
+    if (changes.name !== undefined) {
+        allowed.name = String(changes.name).trim();
     }
 
-    const packData = getPacks();
+    if (changes.displayName !== undefined) {
+        allowed.displayName = String(changes.displayName).trim();
+    }
 
-    for (const pack of Object.values(packData.packs)) {
-        if (pack.odds) {
-            pack.odds = pack.odds.filter(
-                entry => entry.cardId !== cardId
-            );
+    if (changes.category !== undefined) {
+        const category = String(changes.category).toLowerCase();
+
+        if (!['normal', 'mains', 'lethals', 'special'].includes(category)) {
+            throw new Error('Invalid card category.');
+        }
+
+        allowed.category = category;
+    }
+
+    if (changes.edition !== undefined) {
+        allowed.edition = String(changes.edition).trim();
+    }
+
+    if (changes.image !== undefined) {
+        allowed.image = String(changes.image).trim();
+    }
+
+    for (const value of Object.values(allowed)) {
+        if (!value) {
+            throw new Error('Card details cannot be empty.');
         }
     }
 
-    savePacks(packData);
+    return cards.updateCardDefinition(cardId, allowed);
+}
 
+function deleteCard(cardId) {
+    const card = cards.getCardById(cardId);
+
+    if (!card) {
+        throw new Error('Card not found.');
+    }
+
+    // Never delete a card that a player owns.
+    const data = economy.loadData();
+
+    for (const user of Object.values(data.users || {})) {
+        if ((user.cards || {})[cardId] > 0) {
+            throw new Error('A player owns this card. Remove all copies before deleting it.');
+        }
+    }
+
+    // Remove the card from pack odds.
+    const packs = getPacks();
+
+    for (const pack of Object.values(packs.packs || {})) {
+        pack.odds = (pack.odds || []).filter(
+            entry => entry.cardId !== cardId
+        );
+    }
+
+    savePacks(packs);
+
+    // Remove it from the Special Shop.
     const shop = getSpecialShop();
 
     shop.items = shop.items.filter(
@@ -212,28 +297,29 @@ function deleteCard(cardId) {
 }
 
 // PACK MANAGEMENT
-
 function createPack(id, details = {}) {
-    if (!/^[a-z0-9_-]{1,30}$/.test(id)) {
-        throw new Error('Pack ID must use lowercase letters, numbers, _ or -.');
+    if (!/^[a-z0-9_-]{2,30}$/i.test(id)) {
+        throw new Error('Pack ID must be 2–30 letters, numbers, underscores or hyphens.');
     }
 
     const data = getPacks();
 
     if (data.packs[id]) {
-        throw new Error('That pack already exists.');
+        throw new Error('A pack with that ID already exists.');
     }
 
     data.packs[id] = {
-        name: details.name || 'New Pack',
+        name: details.name || id,
         price: details.price ?? 0,
         amount: details.amount ?? 1,
         enabled: false,
         odds: []
     };
 
-    savePacks(data);
+    validateAmount(data.packs[id].price);
+    validateAmount(data.packs[id].amount, 1, 20);
 
+    savePacks(data);
     return data.packs[id];
 }
 
@@ -245,20 +331,29 @@ function editPack(id, changes) {
         throw new Error('Pack not found.');
     }
 
-    if (changes.price !== undefined &&
-        (!Number.isInteger(changes.price) || changes.price < 0)) {
-        throw new Error('Invalid pack price.');
+    if (changes.name !== undefined) {
+        if (!String(changes.name).trim()) {
+            throw new Error('Pack name cannot be empty.');
+        }
+
+        pack.name = String(changes.name).trim();
     }
 
-    if (changes.amount !== undefined &&
-        (!Number.isInteger(changes.amount) ||
-         changes.amount < 1 || changes.amount > 20)) {
-        throw new Error('Pack quantity must be between 1 and 20.');
+    if (changes.price !== undefined) {
+        validateAmount(changes.price);
+        pack.price = changes.price;
     }
 
-    Object.assign(pack, changes);
+    if (changes.amount !== undefined) {
+        validateAmount(changes.amount, 1, 20);
+        pack.amount = changes.amount;
+    }
+
+    if (changes.enabled !== undefined) {
+        pack.enabled = Boolean(changes.enabled);
+    }
+
     savePacks(data);
-
     return pack;
 }
 
@@ -271,8 +366,11 @@ function deletePack(id) {
 
     delete data.packs[id];
     savePacks(data);
+
+    return true;
 }
 
+// ODDS MANAGEMENT
 function setPackOdds(id, entries) {
     const data = getPacks();
     const pack = data.packs[id];
@@ -282,84 +380,104 @@ function setPackOdds(id, entries) {
     }
 
     if (!Array.isArray(entries) || entries.length === 0) {
-        throw new Error('A pack needs at least one card.');
+        throw new Error('Add at least one odds entry.');
     }
 
-    const total = entries.reduce((sum, entry) => {
-        if (!cards.getCardById(entry.cardId)) {
-            throw new Error(`Unknown card: ${entry.cardId}`);
+    let total = 0;
+
+    const cleaned = entries.map(entry => {
+        if (!Number.isFinite(entry.chance) || entry.chance < 0) {
+            throw new Error('Every chance must be a valid non-negative number.');
         }
 
-        if (typeof entry.chance !== 'number' ||
-            !Number.isFinite(entry.chance) ||
-            entry.chance < 0) {
-            throw new Error('Invalid card probability.');
+        if (entry.cardId) {
+            if (!cards.getCardById(entry.cardId)) {
+                throw new Error(`Card not found: ${entry.cardId}`);
+            }
+        } else if (
+            !['normal', 'mains', 'lethals', 'special'].includes(entry.category)
+        ) {
+            throw new Error('Invalid card category in odds.');
         }
 
-        return sum + entry.chance;
-    }, 0);
+        total += entry.chance;
+
+        return {
+            ...(entry.cardId ? { cardId: entry.cardId } : {}),
+            ...(entry.category ? { category: entry.category } : {}),
+            chance: entry.chance
+        };
+    });
 
     if (Math.abs(total - 100) > 0.000001) {
-        throw new Error(`Odds must total 100%. Current total: ${total}%.`);
+        throw new Error(`Odds must total exactly 100%. Current total: ${total}%.`);
     }
 
-    pack.odds = entries;
+    pack.odds = cleaned;
     savePacks(data);
 
-    return pack;
+    return pack.odds;
 }
 
 // SPECIAL SHOP MANAGEMENT
-
 function setSpecialShopEnabled(enabled) {
     const shop = getSpecialShop();
     shop.enabled = Boolean(enabled);
     saveSpecialShop(shop);
+    return shop.enabled;
 }
 
 function addSpecialShopItem(cardId, price) {
+    validateAmount(price);
+
     if (!cards.getCardById(cardId)) {
         throw new Error('Card not found.');
-    }
-
-    if (!Number.isInteger(price) || price < 0) {
-        throw new Error('Invalid price.');
     }
 
     const shop = getSpecialShop();
 
     if (shop.items.some(item => item.cardId === cardId)) {
-        throw new Error('That card is already in the special shop.');
+        throw new Error('That card is already in the Special Shop.');
     }
 
     shop.items.push({ cardId, price });
     saveSpecialShop(shop);
+
+    return true;
 }
 
 function removeSpecialShopItem(cardId) {
     const shop = getSpecialShop();
+    const before = shop.items.length;
 
     shop.items = shop.items.filter(
         item => item.cardId !== cardId
     );
 
+    if (shop.items.length === before) {
+        throw new Error('Special Shop item not found.');
+    }
+
     saveSpecialShop(shop);
+    return true;
 }
 
 function editSpecialShopPrice(cardId, price) {
-    if (!Number.isInteger(price) || price < 0) {
-        throw new Error('Invalid price.');
-    }
+    validateAmount(price);
 
     const shop = getSpecialShop();
-    const item = shop.items.find(item => item.cardId === cardId);
+    const item = shop.items.find(
+        entry => entry.cardId === cardId
+    );
 
     if (!item) {
-        throw new Error('Special shop item not found.');
+        throw new Error('Special Shop item not found.');
     }
 
     item.price = price;
     saveSpecialShop(shop);
+
+    return true;
 }
 
 module.exports = {
@@ -371,6 +489,7 @@ module.exports = {
     giveCoins,
     removeCoins,
     setCoins,
+
     giveCard,
     removePlayerCard,
 
