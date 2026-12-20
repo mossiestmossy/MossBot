@@ -60,47 +60,66 @@ async function registerCommands() {
 
 // Handle interactions
 client.on(Events.InteractionCreate, async interaction => {
+  try {
+    // Handle admin panel modal submissions
+    if (interaction.isModalSubmit()) {
+      const adminCommand = client.commands.get('admin');
 
-  // Handle autocomplete
-  if (interaction.isAutocomplete()) {
-    const command = client.commands.get(interaction.commandName);
-
-    if (!command || !command.autocomplete) return;
-
-    try {
-      await command.autocomplete(interaction);
-    } catch (error) {
-      console.error('Autocomplete error:', error);
-
-      if (!interaction.responded) {
-        await interaction.respond([]);
+      if (adminCommand?.handleModal) {
+        await adminCommand.handleModal(interaction);
+      } else {
+        await interaction.reply({
+          content: 'The admin panel form handler is not available yet.',
+          ephemeral: true
+        });
       }
+
+      return;
     }
 
-    return;
-  }
+    // Handle autocomplete
+    if (interaction.isAutocomplete()) {
+      const command = client.commands.get(interaction.commandName);
 
-  // Handle slash commands
-  if (!interaction.isChatInputCommand()) return;
+      if (!command || !command.autocomplete) return;
 
-  const command = client.commands.get(interaction.commandName);
+      try {
+        await command.autocomplete(interaction);
+      } catch (error) {
+        console.error('Autocomplete error:', error);
 
-  if (!command) return;
+        if (!interaction.responded) {
+          await interaction.respond([]);
+        }
+      }
 
-  try {
+      return;
+    }
+
+    // Handle slash commands
+    if (!interaction.isChatInputCommand()) return;
+
+    const command = client.commands.get(interaction.commandName);
+    if (!command) return;
+
     await command.execute(interaction);
+
   } catch (error) {
-    console.error(error);
+    console.error('Interaction error:', error);
 
     const reply = {
-      content: 'Something went wrong while running that command!',
+      content: 'Something went wrong while running that interaction!',
       ephemeral: true
     };
 
-    if (interaction.deferred || interaction.replied) {
-      await interaction.followUp(reply);
-    } else {
-      await interaction.reply(reply);
+    try {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp(reply);
+      } else {
+        await interaction.reply(reply);
+      }
+    } catch (replyError) {
+      console.error('Could not send error reply:', replyError);
     }
   }
 });
