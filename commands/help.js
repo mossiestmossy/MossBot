@@ -63,7 +63,7 @@ module.exports = {
             .addFields({
                 name: '🔒 ADMIN COMMANDS',
                 value:
-                    '`/adminpanel` — Manage cards, packs and shop settings.\n' +
+                    '`/admin` — Manage cards, packs and shop settings.\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
                     '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
