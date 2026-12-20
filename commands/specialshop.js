@@ -5,7 +5,8 @@ const {
     StringSelectMenuBuilder,
     ButtonBuilder,
     ButtonStyle,
-    AttachmentBuilder
+    AttachmentBuilder,
+    EmbedBuilder
 } = require('discord.js');
 
 const economy = require('../utils/economy');
@@ -120,12 +121,13 @@ module.exports = {
         const buttonRow = new ActionRowBuilder()
             .addComponents(buyButton);
 
+        // The shop is private while the user chooses.
         await interaction.reply({
             content:
                 '✨ **MOSSBOT SPECIAL SHOP** ✨\n\n' +
                 'Welcome to the Special Shop!\n' +
                 'Choose a pack, then press Purchase Pack.\n\n' +
-                'Your shop session is private.',
+                'Your purchase results will be announced publicly!',
             components: [selectRow, buttonRow],
             ephemeral: true
         });
@@ -167,21 +169,17 @@ module.exports = {
                         `Selected: **${selected.pack.name}**\n` +
                         `Cards per opening: **${selected.pack.amount}**\n` +
                         `Price: **${selected.price.toLocaleString()} MossCoins**\n\n` +
-                        'Press Purchase Pack when ready!',
+                        'Press Purchase Pack when ready!\n' +
+                        'Your results will be public.',
                     components: [selectRow, buttonRow]
                 });
             }
 
             if (i.customId === 'specialshop_buy') {
-                // Acknowledge the button immediately.
+                // Acknowledge the click immediately.
                 await i.deferUpdate();
 
-                if (purchased) {
-                    return message.edit({
-                        content: 'You have already purchased a pack!',
-                        components: []
-                    });
-                }
+                if (purchased) return;
 
                 if (!selectedPackId) {
                     return message.edit({
@@ -229,17 +227,17 @@ module.exports = {
                         });
                     }
 
-                    // Draw all cards before charging the player.
+                    // Draw all cards before charging.
                     const rewards = [];
 
                     for (let count = 0; count < pack.amount; count++) {
                         rewards.push(drawCard(pack));
                     }
 
-                    // Charge the Special Shop price.
+                    // Charge the player.
                     economy.addCoins(i.user.id, -item.price);
 
-                    // Add rewards to the collection.
+                    // Add the cards to their collection.
                     for (const card of rewards) {
                         economy.addCard(i.user.id, card.id);
                     }
@@ -247,44 +245,64 @@ module.exports = {
                     purchased = true;
                     collector.stop();
 
-                    const rewardNames = rewards.map(
-                        card => `• **${card.displayName || card.name}**`
-                    ).join('\n');
-
+                    // Prepare the public card reveals.
                     const attachments = [];
+                    const embeds = [];
 
-                    for (
-                        let index = 0;
-                        index < Math.min(rewards.length, 10);
-                        index++
-                    ) {
+                    for (let index = 0; index < rewards.length; index++) {
+                        const card = rewards[index];
+                        const cardName = card.displayName || card.name;
+
                         try {
-                            const imagePath = cards.getCardImage(rewards[index]);
+                            const imagePath = cards.getCardImage(card);
+                            const fileName = `revealed_card_${index + 1}.png`;
 
-                            if (imagePath) {
-                                attachments.push(
-                                    new AttachmentBuilder(imagePath, {
-                                        name: `special_card_${index + 1}.png`
-                                    })
-                                );
-                            }
+                            attachments.push(
+                                new AttachmentBuilder(imagePath, {
+                                    name: fileName
+                                })
+                            );
+
+                            embeds.push(
+                                new EmbedBuilder()
+                                    .setColor(0x8B72C7)
+                                    .setTitle(`🎴 ${cardName}`)
+                                    .setImage(`attachment://${fileName}`)
+                            );
                         } catch (imageError) {
                             console.error(
-                                'Special Shop image error:',
+                                `Could not load image for ${cardName}:`,
                                 imageError
+                            );
+
+                            embeds.push(
+                                new EmbedBuilder()
+                                    .setColor(0x8B72C7)
+                                    .setTitle(`🎴 ${cardName}`)
+                                    .setDescription('Card image unavailable.')
                             );
                         }
                     }
 
-                    await message.edit({
+                    const rewardNames = rewards.map(
+                        (card, index) =>
+                            `**${index + 1}.** ${card.displayName || card.name}`
+                    ).join('\n');
+
+                    // Announce the opening publicly in the channel.
+                    await interaction.channel.send({
                         content:
-                            `🎉 **Purchase successful!**\n\n` +
-                            `You opened **${pack.name}**!\n` +
-                            `🪙 Spent: **${item.price.toLocaleString()} MossCoins**\n\n` +
-                            `**Your cards:**\n${rewardNames}\n\n` +
-                            'All cards have been added to your collection!',
-                        components: [],
+                            `🎉 **${interaction.user.username} opened ${pack.name}!**\n\n` +
+                            `🪙 Cost: **${item.price.toLocaleString()} MossCoins**\n\n` +
+                            `**Cards revealed:**\n${rewardNames}\n\n` +
+                            'All cards have been added to their collection!',
+                        embeds,
                         files: attachments
+                    });
+
+                    // Delete the private shop after the public reveal.
+                    await interaction.deleteReply().catch(error => {
+                        console.error('Could not delete private shop:', error);
                     });
 
                 } catch (error) {
@@ -296,7 +314,7 @@ module.exports = {
                             `Error: ${error.message}\n\n` +
                             'Please contact an administrator.',
                         components: []
-                    });
+                    }).catch(console.error);
                 }
             }
         });
