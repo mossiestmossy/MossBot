@@ -66,7 +66,7 @@ function section(sectionName, page = 0) {
         cards: 'Manage the card database.\n\nCreate, edit and delete collectible cards.',
         packs: 'Manage all standard and special packs.\n\nCreate packs, edit prices and quantities, and control availability.',
         odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
-        specialshop: 'Manage the special card shop.\n\nControl availability and card prices.'
+        specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.'
     };
 
     const titles = {
@@ -84,6 +84,7 @@ function section(sectionName, page = 0) {
 
     let components = [];
 
+    // ECONOMY
     if (sectionName === 'economy') {
         components = [
             row(
@@ -98,9 +99,13 @@ function section(sectionName, page = 0) {
         ];
     }
 
+    // CARDS
     if (sectionName === 'cards') {
         const allCards = admin.getAllCards();
-        const totalPages = Math.max(1, Math.ceil(allCards.length / PAGE_SIZE));
+        const totalPages = Math.max(
+            1,
+            Math.ceil(allCards.length / PAGE_SIZE)
+        );
 
         page = Math.max(0, Math.min(page, totalPages - 1));
 
@@ -130,39 +135,61 @@ function section(sectionName, page = 0) {
                 button('admin_action_deletecard', 'Delete Card', ButtonStyle.Danger)
             ),
             row(
-                button('admin_cards_previous', 'Previous Page', ButtonStyle.Secondary, page === 0),
-                button('admin_cards_next', 'Next Page', ButtonStyle.Secondary, page >= totalPages - 1)
+                button(
+                    'admin_cards_previous',
+                    'Previous Page',
+                    ButtonStyle.Secondary,
+                    page === 0
+                ),
+                button(
+                    'admin_cards_next',
+                    'Next Page',
+                    ButtonStyle.Secondary,
+                    page >= totalPages - 1
+                )
             )
         ];
     }
 
+    // PACKS
     if (sectionName === 'packs') {
         components = [
             row(
                 button('admin_action_createpack', 'Create Pack', ButtonStyle.Success),
                 button('admin_action_editpack', 'Edit Pack')
             ),
-            row(button('admin_action_deletepack', 'Delete Pack', ButtonStyle.Danger))
+            row(
+                button('admin_action_deletepack', 'Delete Pack', ButtonStyle.Danger)
+            )
         ];
     }
 
+    // ODDS
     if (sectionName === 'odds') {
         components = [
-            row(button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary))
+            row(
+                button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary)
+            )
         ];
     }
 
+    // SPECIAL SHOP
     if (sectionName === 'specialshop') {
         components = [
-            row(button('admin_action_toggle_shop', 'Enable / Disable Shop')),
             row(
-                button('admin_action_addshopitem', 'Add Shop Card', ButtonStyle.Success),
-                button('admin_action_removeshopitem', 'Remove Shop Card')
+                button('admin_action_toggle_shop', 'Enable / Disable Shop')
             ),
-            row(button('admin_action_editshopprice', 'Change Card Price'))
+            row(
+                button('admin_action_addshoppack', 'Add Shop Pack', ButtonStyle.Success),
+                button('admin_action_removeshoppack', 'Remove Shop Pack', ButtonStyle.Danger)
+            ),
+            row(
+                button('admin_action_editshoppackprice', 'Change Pack Price')
+            )
         ];
     }
 
+    // REGISTERED PACK LIST
     if (sectionName === 'packs' || sectionName === 'odds') {
         try {
             const packs = admin.getPacks().packs;
@@ -185,20 +212,31 @@ function section(sectionName, page = 0) {
         }
     }
 
+    // SPECIAL SHOP PACK LIST
     if (sectionName === 'specialshop') {
         try {
             const shop = admin.getSpecialShop();
+            const packs = admin.getPacks().packs;
+
+            const listedPacks = (shop.items || [])
+                .map(item => {
+                    const pack = packs[item.packId];
+
+                    if (!pack) return null;
+
+                    return `• **${pack.name}** (\`${item.packId}\`) — ${item.price.toLocaleString()} MossCoins`;
+                })
+                .filter(Boolean);
 
             embed.addFields(
                 {
                     name: 'Shop Status',
-                    value: shop.enabled ? 'Enabled' : 'Disabled'
+                    value: shop.enabled ? '🟢 Enabled' : '🔴 Disabled'
                 },
                 {
-                    name: 'Available Cards',
-                    value: shop.items.slice(0, 15)
-                        .map(item => `• \`${item.cardId}\` — ${item.price} MossCoins`)
-                        .join('\n') || 'No cards listed.'
+                    name: 'Available Packs',
+                    value: listedPacks.slice(0, 15).join('\n') ||
+                        'No packs listed.'
                 }
             );
         } catch (error) {
@@ -244,62 +282,77 @@ function getModal(action) {
             short('userId', 'Discord user ID'),
             short('amount', 'Amount')
         ]),
+
         removecoins: () => makeModal('removecoins', 'Remove MossCoins', [
             short('userId', 'Discord user ID'),
             short('amount', 'Amount')
         ]),
+
         setcoins: () => makeModal('setcoins', 'Set Player Balance', [
             short('userId', 'Discord user ID'),
             short('amount', 'New balance')
         ]),
+
         givecard: () => makeModal('givecard', 'Give a Card', [
             short('userId', 'Discord user ID'),
             short('cardId', 'Card ID'),
             short('amount', 'Amount')
         ]),
+
         removecard: () => makeModal('removecard', 'Remove a Card', [
             short('userId', 'Discord user ID'),
             short('cardId', 'Card ID'),
             short('amount', 'Amount')
         ]),
+
         createcard: () => makeModal('createcard', 'Create a Card', [
             paragraph('details', 'Enter card details as JSON')
         ]),
+
         editcard: () => makeModal('editcard', 'Edit a Card', [
             short('cardId', 'Existing card ID'),
             paragraph('changes', 'JSON containing fields to change')
         ]),
+
         deletecard: () => makeModal('deletecard', 'Delete a Card', [
             short('cardId', 'Card ID')
         ]),
+
         createpack: () => makeModal('createpack', 'Create a Pack', [
             short('packId', 'New pack ID'),
             paragraph('details', 'JSON: name, price, amount')
         ]),
+
         editpack: () => makeModal('editpack', 'Edit a Pack', [
             short('packId', 'Pack ID'),
             paragraph('changes', 'JSON: name, price, amount, enabled')
         ]),
+
         deletepack: () => makeModal('deletepack', 'Delete a Pack', [
             short('packId', 'Pack ID')
         ]),
+
         editodds: () => makeModal('editodds', 'Edit Pack Odds', [
             short('packId', 'Pack ID'),
             paragraph('odds', 'JSON array: [{"cardId":"normal:blot","chance":100}]')
         ]),
+
         toggle_shop: () => makeModal('toggle_shop', 'Change Shop Status', [
             short('enabled', 'Enter true or false')
         ]),
-        addshopitem: () => makeModal('addshopitem', 'Add Special Shop Card', [
-            short('cardId', 'Card ID'),
-            short('price', 'Price in MossCoins')
+
+        addshoppack: () => makeModal('addshoppack', 'Add Special Shop Pack', [
+            short('packId', 'Existing pack ID'),
+            short('price', 'Special Shop price')
         ]),
-        removeshopitem: () => makeModal('removeshopitem', 'Remove Shop Card', [
-            short('cardId', 'Card ID')
+
+        removeshoppack: () => makeModal('removeshoppack', 'Remove Special Shop Pack', [
+            short('packId', 'Pack ID')
         ]),
-        editshopprice: () => makeModal('editshopprice', 'Change Shop Price', [
-            short('cardId', 'Card ID'),
-            short('price', 'New price')
+
+        editshoppackprice: () => makeModal('editshoppackprice', 'Change Special Shop Price', [
+            short('packId', 'Pack ID'),
+            short('price', 'New Special Shop price')
         ])
     };
 
@@ -437,24 +490,26 @@ async function handleModal(interaction) {
                 }
 
                 admin.setSpecialShopEnabled(value === 'true');
-                result = `Special shop ${value === 'true' ? 'enabled' : 'disabled'}.`;
+                result = `Special Shop ${value === 'true' ? 'enabled' : 'disabled'}.`;
                 break;
             }
 
-            case 'addshopitem':
-                admin.addSpecialShopItem(
-                    getText(interaction, 'cardId'),
+            case 'addshoppack':
+                admin.addSpecialShopPack(
+                    getText(interaction, 'packId'),
                     getNumber(interaction, 'price')
                 );
                 break;
 
-            case 'removeshopitem':
-                admin.removeSpecialShopItem(getText(interaction, 'cardId'));
+            case 'removeshoppack':
+                admin.removeSpecialShopPack(
+                    getText(interaction, 'packId')
+                );
                 break;
 
-            case 'editshopprice':
-                admin.editSpecialShopPrice(
-                    getText(interaction, 'cardId'),
+            case 'editshoppackprice':
+                admin.editSpecialShopPackPrice(
+                    getText(interaction, 'packId'),
                     getNumber(interaction, 'price')
                 );
                 break;
@@ -490,7 +545,6 @@ module.exports = {
             });
         }
 
-        let currentSection = null;
         let currentPage = 0;
 
         await interaction.reply({
@@ -515,13 +569,16 @@ module.exports = {
                 }
 
                 if (i.customId === 'admin_back') {
-                    currentSection = null;
                     currentPage = 0;
                     return i.update(dashboard());
                 }
 
                 if (i.customId.startsWith('admin_section_')) {
-                    currentSection = i.customId.replace('admin_section_', '');
+                    const currentSection = i.customId.replace(
+                        'admin_section_',
+                        ''
+                    );
+
                     currentPage = 0;
                     return i.update(section(currentSection, currentPage));
                 }
@@ -533,14 +590,21 @@ module.exports = {
 
                 if (i.customId === 'admin_cards_next') {
                     const totalCards = admin.getAllCards().length;
-                    const totalPages = Math.max(1, Math.ceil(totalCards / PAGE_SIZE));
+                    const totalPages = Math.max(
+                        1,
+                        Math.ceil(totalCards / PAGE_SIZE)
+                    );
 
                     currentPage = Math.min(totalPages - 1, currentPage + 1);
                     return i.update(section('cards', currentPage));
                 }
 
                 if (i.customId.startsWith('admin_action_')) {
-                    const action = i.customId.replace('admin_action_', '');
+                    const action = i.customId.replace(
+                        'admin_action_',
+                        ''
+                    );
+
                     const modal = getModal(action);
 
                     if (!modal) {

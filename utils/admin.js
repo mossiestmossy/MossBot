@@ -1,4 +1,3 @@
-
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -34,7 +33,6 @@ function writeJSON(file, data) {
 }
 
 // DEFAULT PACKS
-// These preserve the original shop settings and odds.
 const defaultPacks = {
     packs: {
         common: {
@@ -101,6 +99,7 @@ function saveSpecialShop(data) {
 }
 
 // ECONOMY MANAGEMENT
+
 function giveCoins(userId, amount) {
     validateAmount(amount);
     return economy.addCoins(userId, amount);
@@ -148,6 +147,7 @@ function validateAmount(amount, minimum = 0, maximum = 1000000000) {
 }
 
 // CARD MANAGEMENT
+
 function giveCard(userId, cardId, amount = 1) {
     validateAmount(amount, 1, 100);
 
@@ -264,7 +264,6 @@ function deleteCard(cardId) {
         throw new Error('Card not found.');
     }
 
-    // Never delete a card that a player owns.
     const data = economy.loadData();
 
     for (const user of Object.values(data.users || {})) {
@@ -273,7 +272,6 @@ function deleteCard(cardId) {
         }
     }
 
-    // Remove the card from pack odds.
     const packs = getPacks();
 
     for (const pack of Object.values(packs.packs || {})) {
@@ -284,19 +282,11 @@ function deleteCard(cardId) {
 
     savePacks(packs);
 
-    // Remove it from the Special Shop.
-    const shop = getSpecialShop();
-
-    shop.items = shop.items.filter(
-        item => item.cardId !== cardId
-    );
-
-    saveSpecialShop(shop);
-
     return cards.removeCardDefinition(cardId);
 }
 
 // PACK MANAGEMENT
+
 function createPack(id, details = {}) {
     if (!/^[a-z0-9_-]{2,30}$/i.test(id)) {
         throw new Error('Pack ID must be 2–30 letters, numbers, underscores or hyphens.');
@@ -367,10 +357,20 @@ function deletePack(id) {
     delete data.packs[id];
     savePacks(data);
 
+    // Remove the pack from the Special Shop too.
+    const shop = getSpecialShop();
+
+    shop.items = shop.items.filter(
+        item => item.packId !== id
+    );
+
+    saveSpecialShop(shop);
+
     return true;
 }
 
 // ODDS MANAGEMENT
+
 function setPackOdds(id, entries) {
     const data = getPacks();
     const pack = data.packs[id];
@@ -420,65 +420,86 @@ function setPackOdds(id, entries) {
 }
 
 // SPECIAL SHOP MANAGEMENT
+
 function setSpecialShopEnabled(enabled) {
     const shop = getSpecialShop();
+
     shop.enabled = Boolean(enabled);
+
     saveSpecialShop(shop);
+
     return shop.enabled;
 }
 
-function addSpecialShopItem(cardId, price) {
+function addSpecialShopPack(packId, price) {
     validateAmount(price);
 
-    if (!cards.getCardById(cardId)) {
-        throw new Error('Card not found.');
+    const packs = getPacks();
+    const pack = packs.packs[packId];
+
+    if (!pack) {
+        throw new Error('Pack not found.');
+    }
+
+    if (!pack.enabled) {
+        throw new Error('Enable this pack in the Pack Manager before adding it to the Special Shop.');
     }
 
     const shop = getSpecialShop();
 
-    if (shop.items.some(item => item.cardId === cardId)) {
-        throw new Error('That card is already in the Special Shop.');
+    if (shop.items.some(item => item.packId === packId)) {
+        throw new Error('That pack is already in the Special Shop.');
     }
 
-    shop.items.push({ cardId, price });
+    shop.items.push({
+        packId,
+        price
+    });
+
     saveSpecialShop(shop);
 
     return true;
 }
 
-function removeSpecialShopItem(cardId) {
+function removeSpecialShopPack(packId) {
     const shop = getSpecialShop();
+
     const before = shop.items.length;
 
     shop.items = shop.items.filter(
-        item => item.cardId !== cardId
+        item => item.packId !== packId
     );
 
     if (shop.items.length === before) {
-        throw new Error('Special Shop item not found.');
+        throw new Error('Special Shop pack not found.');
     }
 
     saveSpecialShop(shop);
+
     return true;
 }
 
-function editSpecialShopPrice(cardId, price) {
+function editSpecialShopPackPrice(packId, price) {
     validateAmount(price);
 
     const shop = getSpecialShop();
+
     const item = shop.items.find(
-        entry => entry.cardId === cardId
+        entry => entry.packId === packId
     );
 
     if (!item) {
-        throw new Error('Special Shop item not found.');
+        throw new Error('Special Shop pack not found.');
     }
 
     item.price = price;
+
     saveSpecialShop(shop);
 
     return true;
 }
+
+// EXPORTS
 
 module.exports = {
     getPacks,
@@ -504,7 +525,7 @@ module.exports = {
     setPackOdds,
 
     setSpecialShopEnabled,
-    addSpecialShopItem,
-    removeSpecialShopItem,
-    editSpecialShopPrice
+    addSpecialShopPack,
+    removeSpecialShopPack,
+    editSpecialShopPackPrice
 };
