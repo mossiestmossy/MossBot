@@ -12,29 +12,40 @@ const economy = require('../utils/economy');
 const cardSystem = require('../utils/cards');
 
 const activeTrades = new Set();
+const PAGE_SIZE = 25;
 
 function getCardOptions(userId) {
     const user = economy.getUser(userId);
-    const allCards = cardSystem.getAllCards();
-
     const options = [];
 
-    for (const card of allCards) {
+    for (const card of cardSystem.getAllCards()) {
         const amount = user.cards[card.id] || 0;
-        const displayName = card.displayName || card.name;
+        const name = card.displayName || card.name;
 
         for (let i = 1; i <= amount; i++) {
             options.push({
-                label: `${displayName} ×${i}`,
+                label: `${name} ×${i}`.slice(0, 100),
                 value: `${card.id}::${i}`,
                 description: `${card.category.toUpperCase()} — ${amount} owned`
             });
-
-            if (options.length >= 25) return options;
         }
     }
 
     return options;
+}
+
+function getPage(options, page) {
+    const pages = Math.max(1, Math.ceil(options.length / PAGE_SIZE));
+    const safePage = Math.min(Math.max(page, 0), pages - 1);
+
+    return {
+        options: options.slice(
+            safePage * PAGE_SIZE,
+            (safePage + 1) * PAGE_SIZE
+        ),
+        pages,
+        page: safePage
+    };
 }
 
 function parseOffer(values) {
@@ -42,9 +53,12 @@ function parseOffer(values) {
 
     for (const value of values) {
         const separator = value.lastIndexOf('::');
+        if (separator === -1) continue;
 
         const cardId = value.substring(0, separator);
         const amount = Number(value.substring(separator + 2));
+
+        if (!Number.isInteger(amount) || amount < 1) continue;
 
         selected[cardId] = Math.max(
             selected[cardId] || 0,
@@ -59,19 +73,20 @@ function parseOffer(values) {
 }
 
 function describeOffer(offer) {
-    if (offer.length === 0) return '*Nothing selected yet.*';
+    if (!offer.length) return '*Nothing selected yet.*';
 
-    return offer.map(card => {
-        const info = cardSystem.getAllCards().find(
-            c => c.id === card.cardName
-        );
-
+    const text = offer.map(card => {
+        const info = cardSystem.getCardById(card.cardName);
         const name = info
             ? info.displayName || info.name
             : card.cardName;
 
         return `• **${name}** ×${card.amount}`;
     }).join('\n');
+
+    return text.length > 950
+        ? text.slice(0, 947) + '...'
+        : text;
 }
 
 function createTradeEmbed(trade) {
@@ -79,7 +94,8 @@ function createTradeEmbed(trade) {
         .setColor(0x79BFA1)
         .setTitle('🌼 MOSSBOT CARD TRADE')
         .setDescription(
-            'Choose the cards you want to offer using the dropdown menus.\n' +
+            'Choose your cards using the dropdown menus.\n' +
+            'Use the Previous and Next buttons to browse more cards.\n\n' +
             'Both players must confirm before the trade is completed.'
         )
         .addFields(
@@ -105,37 +121,70 @@ function createTradeEmbed(trade) {
         });
 }
 
-function createTradeComponents(trade) {
-    const options1 = getCardOptions(trade.user1);
-    const options2 = getCardOptions(trade.user2);
+function createPlayerComponents(trade, playerNumber) {
+    const userId = playerNumber === 1 ? trade.user1 : trade.user2;
+    const userName = playerNumber === 1
+        ? trade.user1Name
+        : trade.user2Name;
+
+    const page = playerNumber === 1 ? trade.page1 : trade.page2;
+    const selected = playerNumber === 1
+        ? trade.selected1
+        : trade.selected2;
+
+    const allOptions = getCardOptions(userId);
+    const result = getPage(allOptions, page);
+
+    if (playerNumber === 1) {
+        trade.page1 = result.page;
+    } else {
+        trade.page2 = result.page;
+    }
 
     const rows = [];
 
-    if (options1.length > 0) {
+    if (result.options.length > 0) {
         rows.push(
             new ActionRowBuilder().addComponents(
                 new StringSelectMenuBuilder()
-                    .setCustomId('trade_offer1')
-                    .setPlaceholder(`${trade.user1Name}: Choose your cards`)
+                    .setCustomId(`trade_offer${playerNumber}`)
+                    .setPlaceholder(`${userName}: Choose your cards`)
                     .setMinValues(0)
-                    .setMaxValues(options1.length)
-                    .addOptions(options1)
+                    .setMaxValues(result.options.length)
+                    .addOptions(
+                        result.options.map(option => ({
+                            ...option,
+                            default: selected.includes(option.value)
+                        }))
+                    )
             )
         );
     }
 
-    if (options2.length > 0) {
-        rows.push(
-            new ActionRowBuilder().addComponents(
-                new StringSelectMenuBuilder()
-                    .setCustomId('trade_offer2')
-                    .setPlaceholder(`${trade.user2Name}: Choose your cards`)
-                    .setMinValues(0)
-                    .setMaxValues(options2.length)
-                    .addOptions(options2)
-            )
-        );
-    }
+    rows.push(
+        new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId(`trade_page${playerNumber}_prev`)
+                .setLabel('◀ Previous')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(result.page === 0),
+
+            new ButtonBuilder()
+                .setCustomId(`trade_page${playerNumber}_next`)
+                .setLabel('Next ▶')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(result.page >= result.pages - 1)
+        )
+    );
+
+    return rows;
+}
+
+function createTradeComponents(trade) {
+    const rows = [
+        ...createPlayerComponents(trade, 1),
+        ...createPlayerComponents(trade, 2)
+    ];
 
     rows.push(
         new ActionRowBuilder().addComponents(
@@ -228,12 +277,10 @@ module.exports = {
             if (i.customId === 'trade_decline') {
                 inviteCollector.stop('declined');
 
-                await i.update({
+                return i.update({
                     content: `❌ ${target.username} declined the trade.`,
                     components: []
                 });
-
-                return;
             }
 
             if (i.customId !== 'trade_accept') return;
@@ -257,8 +304,16 @@ module.exports = {
                 user2: target.id,
                 user1Name: creator.username,
                 user2Name: target.username,
+
                 offer1: [],
                 offer2: [],
+
+                selected1: [],
+                selected2: [],
+
+                page1: 0,
+                page2: 0,
+
                 confirm1: false,
                 confirm2: false
             };
@@ -284,14 +339,43 @@ module.exports = {
                     });
                 }
 
+                // Handle pagination.
+                if (button.customId.startsWith('trade_page')) {
+                    const playerNumber = button.customId.includes('page1') ? 1 : 2;
+                    const correctPlayer = playerNumber === 1
+                        ? trade.user1
+                        : trade.user2;
+
+                    if (button.user.id !== correctPlayer) {
+                        return button.reply({
+                            content: 'You cannot control the other player\'s pages!',
+                            ephemeral: true
+                        });
+                    }
+
+                    const direction = button.customId.endsWith('_next') ? 1 : -1;
+
+                    if (playerNumber === 1) {
+                        trade.page1 += direction;
+                    } else {
+                        trade.page2 += direction;
+                    }
+
+                    return button.update({
+                        embeds: [createTradeEmbed(trade)],
+                        components: createTradeComponents(trade)
+                    });
+                }
+
+                // Handle card selection.
                 if (
                     button.customId === 'trade_offer1' ||
                     button.customId === 'trade_offer2'
                 ) {
-                    const correctPlayer =
-                        button.customId === 'trade_offer1'
-                            ? trade.user1
-                            : trade.user2;
+                    const playerNumber = button.customId === 'trade_offer1' ? 1 : 2;
+                    const correctPlayer = playerNumber === 1
+                        ? trade.user1
+                        : trade.user2;
 
                     if (button.user.id !== correctPlayer) {
                         return button.reply({
@@ -300,12 +384,37 @@ module.exports = {
                         });
                     }
 
-                    const selected = parseOffer(button.values);
+                    const currentPage = playerNumber === 1
+                        ? trade.page1
+                        : trade.page2;
 
-                    if (correctPlayer === trade.user1) {
-                        trade.offer1 = selected;
+                    const currentOptions = getPage(
+                        getCardOptions(correctPlayer),
+                        currentPage
+                    ).options;
+
+                    const pageValues = currentOptions.map(option => option.value);
+
+                    const previousSelection = playerNumber === 1
+                        ? trade.selected1
+                        : trade.selected2;
+
+                    // Keep selections from other pages.
+                    const keptSelection = previousSelection.filter(
+                        value => !pageValues.includes(value)
+                    );
+
+                    const newSelection = [
+                        ...keptSelection,
+                        ...button.values
+                    ];
+
+                    if (playerNumber === 1) {
+                        trade.selected1 = newSelection;
+                        trade.offer1 = parseOffer(newSelection);
                     } else {
-                        trade.offer2 = selected;
+                        trade.selected2 = newSelection;
+                        trade.offer2 = parseOffer(newSelection);
                     }
 
                     trade.confirm1 = false;
@@ -317,6 +426,7 @@ module.exports = {
                     });
                 }
 
+                // Handle confirmation.
                 if (button.customId === 'trade_confirm1' && !isPlayer1) {
                     return button.reply({
                         content: 'Only the first player can confirm this offer!',

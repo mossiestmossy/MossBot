@@ -7,7 +7,7 @@ const {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('help')
-        .setDescription('View all MossBot commands, features and pack odds!'),
+        .setDescription('View MossBot commands and information!'),
 
     async execute(interaction) {
         const embed = new EmbedBuilder()
@@ -18,7 +18,6 @@ module.exports = {
                 'Here is everything you need to know about using me.'
             )
 
-            // ECONOMY
             .addFields({
                 name: '🪙 ECONOMY',
                 value:
@@ -26,45 +25,32 @@ module.exports = {
                     '`/balance` — Check your MossCoin balance.'
             })
 
-            // CARD COMMANDS
             .addFields({
                 name: '🎴 CARD COLLECTION',
                 value:
-                    '`/shop` — Browse and purchase card packs.\n' +
+                    '`/shop` — Browse and buy standard card packs.\n' +
+                    '`/specialshop` — Browse the Special Shop.\n' +
                     '`/collection` — View your card collection.\n' +
+                    '`/display` — Show off a card you own.\n' +
                     '`/trade` — Trade cards with another player.'
             })
 
-            // PACK ODDS
             .addFields({
-                name: '📦 CARD PACKS & ODDS',
+                name: '📦 STANDARD PACKS & ODDS',
                 value:
-                    '**🟢 Common Pack — 100 MossCoins**\n' +
-                    '2 cards per pack.\n' +
-                    '• 100% Normal\n' +
-                    '• 0% Mains\n' +
-                    '• 0% Lethals\n\n' +
+                    '**🟢 Common — 100 MossCoins**\n' +
+                    '2 cards per pack. 100% Normal.\n\n' +
 
-                    '**🔵 Rare Pack — 250 MossCoins**\n' +
-                    '3 cards per pack.\n' +
-                    '• 95% Normal\n' +
-                    '• 5% Mains\n' +
-                    '• 0% Lethals\n\n' +
+                    '**🔵 Rare — 250 MossCoins**\n' +
+                    '3 cards per pack. 95% Normal, 5% Mains.\n\n' +
 
-                    '**🟣 Main Pack — 500 MossCoins**\n' +
-                    '5 cards per pack.\n' +
-                    '• 0% Normal\n' +
-                    '• 100% Mains\n' +
-                    '• 0% Lethals\n\n' +
+                    '**🟣 Main — 500 MossCoins**\n' +
+                    '5 cards per pack. 100% Mains.\n\n' +
 
-                    '**🟡 God Pack — 1,000 MossCoins**\n' +
-                    '4 cards per pack.\n' +
-                    '• 49% Normal\n' +
-                    '• 49% Mains\n' +
-                    '• 2% Lethals'
+                    '**🟡 God — 1,000 MossCoins**\n' +
+                    '4 cards per pack. 49% Normal, 49% Mains, 2% Lethals.'
             })
 
-            // FUN COMMANDS
             .addFields({
                 name: '💬 FUN COMMANDS',
                 value:
@@ -74,12 +60,12 @@ module.exports = {
                     '`/mossyrate` — Get a random rating.'
             })
 
-            // ADMIN COMMANDS
             .addFields({
                 name: '🔒 ADMIN COMMANDS',
                 value:
+                    '`/adminpanel` — Manage cards, packs and shop settings.\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
-                    '`/givecard` — Give someone a Toon card.\n\n' +
+                    '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
             })
 
@@ -88,8 +74,9 @@ module.exports = {
                 value:
                     '• Pack odds are calculated independently for each card.\n' +
                     '• Duplicate cards are possible.\n' +
-                    '• There are three card categories: Normal, Mains and Lethals.\n' +
-                    '• Rare is a pack type, not a card category.'
+                    '• Card categories include Normal, Mains, Lethals and Special.\n' +
+                    '• Rare is a pack type, not a card category.\n' +
+                    '• Special Shop packs are managed by administrators.'
             })
 
             .setFooter({
