@@ -334,7 +334,7 @@ function getModal(action) {
 
         editodds: () => makeModal('editodds', 'Edit Pack Odds', [
             short('packId', 'Pack ID'),
-            paragraph('odds', 'JSON array: [{"cardId":"normal:blot","chance":100}]')
+            paragraph('odds', 'odds JSON array')
         ]),
 
         toggle_shop: () => makeModal('toggle_shop', 'Change Shop Status', [
