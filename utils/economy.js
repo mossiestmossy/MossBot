@@ -5,7 +5,7 @@ const path = require('path');
 const dataFolder = path.join(__dirname, '..', 'data');
 const dataFile = path.join(dataFolder, 'economy.json');
 
-// Create the data folder and database if they don't exist.
+// Create database if needed.
 if (!fs.existsSync(dataFolder)) {
     fs.mkdirSync(dataFolder, { recursive: true });
 }
@@ -17,27 +17,27 @@ if (!fs.existsSync(dataFile)) {
     );
 }
 
-// Load the database.
 function loadData() {
     return JSON.parse(fs.readFileSync(dataFile, 'utf8'));
 }
 
-// Save the database.
 function saveData(data) {
     fs.writeFileSync(dataFile, JSON.stringify(data, null, 2));
 }
 
-// Get a player's data.
+function createUser() {
+    return {
+        coins: 0,
+        cards: {},
+        lastDaily: 0
+    };
+}
+
 function getUser(userId) {
     const data = loadData();
 
     if (!data.users[userId]) {
-        data.users[userId] = {
-            coins: 0,
-            cards: {},
-            lastDaily: 0
-        };
-
+        data.users[userId] = createUser();
         saveData(data);
     }
 
@@ -49,48 +49,145 @@ function addCoins(userId, amount) {
     const data = loadData();
 
     if (!data.users[userId]) {
-        data.users[userId] = {
-            coins: 0,
-            cards: {},
-            lastDaily: 0
-        };
+        data.users[userId] = createUser();
     }
 
     data.users[userId].coins += amount;
-
     saveData(data);
 
     return data.users[userId].coins;
 }
 
-// Add a card to a player's collection.
+// Add a card.
 function addCard(userId, cardName) {
     const data = loadData();
 
     if (!data.users[userId]) {
-        data.users[userId] = {
-            coins: 0,
-            cards: {},
-            lastDaily: 0
-        };
+        data.users[userId] = createUser();
     }
 
-    data.users[userId].cards[cardName] =
-        (data.users[userId].cards[cardName] || 0) + 1;
+    const cards = data.users[userId].cards;
+
+    cards[cardName] = (cards[cardName] || 0) + 1;
 
     saveData(data);
 }
 
-// Claim daily coins.
+// Remove cards.
+function removeCard(userId, cardName, amount = 1) {
+    const data = loadData();
+    const user = data.users[userId];
+
+    if (
+        !user ||
+        !Number.isInteger(amount) ||
+        amount < 1 ||
+        (user.cards[cardName] || 0) < amount
+    ) {
+        return false;
+    }
+
+    user.cards[cardName] -= amount;
+
+    if (user.cards[cardName] <= 0) {
+        delete user.cards[cardName];
+    }
+
+    saveData(data);
+    return true;
+}
+
+// Transfer cards between players.
+function transferCard(fromUser, toUser, cardName, amount = 1) {
+    return tradeCards(
+        fromUser,
+        toUser,
+        [{ cardName, amount }],
+        []
+    );
+}
+
+// Trade multiple cards between two players.
+function tradeCards(fromUser, toUser, offeredCards, requestedCards) {
+    if (
+        fromUser === toUser ||
+        !Array.isArray(offeredCards) ||
+        !Array.isArray(requestedCards) ||
+        offeredCards.length === 0 ||
+        requestedCards.length === 0
+    ) {
+        return false;
+    }
+
+    const data = loadData();
+
+    const sender = data.users[fromUser];
+    const receiver = data.users[toUser];
+
+    if (!sender || !receiver) return false;
+
+    // Validate all card amounts.
+    function validCards(cards, user) {
+        const totals = {};
+
+        for (const card of cards) {
+            if (
+                !card.cardName ||
+                !Number.isInteger(card.amount) ||
+                card.amount < 1
+            ) {
+                return false;
+            }
+
+            totals[card.cardName] =
+                (totals[card.cardName] || 0) + card.amount;
+        }
+
+        for (const [name, amount] of Object.entries(totals)) {
+            if ((user.cards[name] || 0) < amount) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    if (!validCards(offeredCards, sender)) return false;
+    if (!validCards(requestedCards, receiver)) return false;
+
+    // Calculate the changes before saving.
+    const senderCards = { ...sender.cards };
+    const receiverCards = { ...receiver.cards };
+
+    function moveCards(from, to, cards) {
+        for (const card of cards) {
+            from[card.cardName] -= card.amount;
+
+            if (from[card.cardName] <= 0) {
+                delete from[card.cardName];
+            }
+
+            to[card.cardName] =
+                (to[card.cardName] || 0) + card.amount;
+        }
+    }
+
+    moveCards(senderCards, receiverCards, offeredCards);
+    moveCards(receiverCards, senderCards, requestedCards);
+
+    sender.cards = senderCards;
+    receiver.cards = receiverCards;
+
+    saveData(data);
+    return true;
+}
+
+// Claim daily MossCoins.
 function claimDaily(userId, reward) {
     const data = loadData();
 
     if (!data.users[userId]) {
-        data.users[userId] = {
-            coins: 0,
-            cards: {},
-            lastDaily: 0
-        };
+        data.users[userId] = createUser();
     }
 
     const user = data.users[userId];
@@ -120,5 +217,8 @@ module.exports = {
     getUser,
     addCoins,
     addCard,
+    removeCard,
+    transferCard,
+    tradeCards,
     claimDaily
 };
