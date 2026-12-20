@@ -263,7 +263,7 @@ function getModal(action) {
             short('amount', 'Amount')
         ]),
         createcard: () => makeModal('createcard', 'Create a Card', [
-            paragraph('details', 'Card JSON: name, displayName, category, edition, image')
+            paragraph('details', 'Enter card details as JSON')
         ]),
         editcard: () => makeModal('editcard', 'Edit a Card', [
             short('cardId', 'Existing card ID'),
