@@ -20,8 +20,8 @@ module.exports = {
 
     async execute(interaction) {
         const target = interaction.options.getUser('user') || interaction.user;
-        const user = economy.getUser(target.id);
 
+        const user = economy.getUser(target.id);
         const allCards = cardSystem.getAllCards();
 
         const ownedCards = allCards
@@ -43,10 +43,12 @@ module.exports = {
             });
         }
 
+        // Group cards by category.
         const grouped = {
             normal: ownedCards.filter(card => card.category === 'normal'),
             mains: ownedCards.filter(card => card.category === 'mains'),
-            lethals: ownedCards.filter(card => card.category === 'lethals')
+            lethals: ownedCards.filter(card => card.category === 'lethals'),
+            special: ownedCards.filter(card => card.category === 'special')
         };
 
         const embed = new EmbedBuilder()
@@ -55,20 +57,24 @@ module.exports = {
             .setThumbnail(target.displayAvatarURL())
             .setDescription(
                 `**Total cards:** ${totalCards}\n` +
-                `**Unique Toons:** ${ownedCards.length}`
+                `**Unique Cards:** ${ownedCards.length}`
             );
 
         const categoryNames = {
             normal: '🌱 Normal Toons',
             mains: '⭐ Main Toons',
-            lethals: '💀 Lethals'
+            lethals: '💀 Lethals',
+            special: '✨ Special Editions'
         };
 
         for (const [category, cards] of Object.entries(grouped)) {
             if (cards.length === 0) continue;
 
             const description = cards
-                .map(card => `• **${card.name}** ×${card.amount}`)
+                .map(card => {
+                    const name = card.displayName || card.name;
+                    return `• **${name}** ×${card.amount}`;
+                })
                 .join('\n');
 
             embed.addFields({

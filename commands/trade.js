@@ -21,10 +21,11 @@ function getCardOptions(userId) {
 
     for (const card of allCards) {
         const amount = user.cards[card.id] || 0;
+        const displayName = card.displayName || card.name;
 
         for (let i = 1; i <= amount; i++) {
             options.push({
-                label: `${card.name} ×${i}`,
+                label: `${displayName} ×${i}`,
                 value: `${card.id}::${i}`,
                 description: `${card.category.toUpperCase()} — ${amount} owned`
             });
@@ -41,11 +42,12 @@ function parseOffer(values) {
 
     for (const value of values) {
         const separator = value.lastIndexOf('::');
-        const cardName = value.substring(0, separator);
+
+        const cardId = value.substring(0, separator);
         const amount = Number(value.substring(separator + 2));
 
-        selected[cardName] = Math.max(
-            selected[cardName] || 0,
+        selected[cardId] = Math.max(
+            selected[cardId] || 0,
             amount
         );
     }
@@ -64,7 +66,11 @@ function describeOffer(offer) {
             c => c.id === card.cardName
         );
 
-        return `• **${info ? info.name : card.cardName}** ×${card.amount}`;
+        const name = info
+            ? info.displayName || info.name
+            : card.cardName;
+
+        return `• **${name}** ×${card.amount}`;
     }).join('\n');
 }
 
@@ -302,7 +308,6 @@ module.exports = {
                         trade.offer2 = selected;
                     }
 
-                    // Changing an offer resets both confirmations.
                     trade.confirm1 = false;
                     trade.confirm2 = false;
 

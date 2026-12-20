@@ -10,7 +10,7 @@ const cardSystem = require('../utils/cards');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('givecard')
-        .setDescription('Give a user a Dandy\'s World Toon card.')
+        .setDescription('Give a user a Dandy\'s World card.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 
         .addUserOption(option =>
@@ -23,7 +23,7 @@ module.exports = {
         .addStringOption(option =>
             option
                 .setName('toon')
-                .setDescription('Which Toon card should they receive?')
+                .setDescription('Which card should they receive?')
                 .setRequired(true)
                 .setAutocomplete(true)
         )
@@ -38,23 +38,41 @@ module.exports = {
         ),
 
     async autocomplete(interaction) {
-        const focused = interaction.options.getFocused().toLowerCase();
+        const focused = interaction.options
+            .getFocused()
+            .toLowerCase();
 
         const cards = cardSystem.getAllCards();
 
         const choices = cards
-            .filter(card => card.name.toLowerCase().includes(focused))
+            .filter(card => {
+                const name = card.displayName || card.name;
+
+                return name.toLowerCase().includes(focused);
+            })
             .slice(0, 25)
-            .map(card => ({
-                name: `${card.name} (${card.category})`,
-                value: card.id
-            }));
+            .map(card => {
+                const name = card.displayName || card.name;
+
+                let category = card.category.toUpperCase();
+
+                if (card.category === 'special') {
+                    category = card.edition.toUpperCase();
+                }
+
+                return {
+                    name: `${name} (${category})`.slice(0, 100),
+                    value: card.id
+                };
+            });
 
         await interaction.respond(choices);
     },
 
     async execute(interaction) {
-        if (!interaction.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+        if (!interaction.memberPermissions.has(
+            PermissionFlagsBits.Administrator
+        )) {
             return interaction.reply({
                 content: '❌ You need Administrator permissions to use this command.',
                 ephemeral: true
@@ -65,12 +83,11 @@ module.exports = {
         const cardId = interaction.options.getString('toon');
         const amount = interaction.options.getInteger('amount');
 
-        const card = cardSystem.getAllCards()
-            .find(card => card.id === cardId);
+        const card = cardSystem.getCardById(cardId);
 
         if (!card) {
             return interaction.reply({
-                content: '❌ That Toon card could not be found.',
+                content: '❌ That card could not be found.',
                 ephemeral: true
             });
         }
@@ -79,10 +96,16 @@ module.exports = {
             economy.addCard(target.id, card.id);
         }
 
+        const displayName = card.displayName || card.name;
+
+        const category = card.category === 'special'
+            ? `SPECIAL - ${card.edition.toUpperCase()}`
+            : card.category.toUpperCase();
+
         await interaction.reply({
             content:
-                `🌼 Successfully gave **${amount}x ${card.name}** to **${target.username}**!\n\n` +
-                `📁 Category: **${card.category.toUpperCase()}**`,
+                `🌼 Successfully gave **${amount}x ${displayName}** to **${target.username}**!\n\n` +
+                `📁 Category: **${category}**`,
             ephemeral: false
         });
     }

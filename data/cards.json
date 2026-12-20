@@ -1,0 +1,402 @@
+[
+  {
+    "id": "normal:blot",
+    "name": "Blot",
+    "displayName": "Blot",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Blot.png"
+  },
+  {
+    "id": "normal:boxten",
+    "name": "Boxten",
+    "displayName": "Boxten",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Boxten.png"
+  },
+  {
+    "id": "normal:brightney",
+    "name": "Brightney",
+    "displayName": "Brightney",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Brightney.png"
+  },
+  {
+    "id": "normal:brusha",
+    "name": "Brusha",
+    "displayName": "Brusha",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Brusha.png"
+  },
+  {
+    "id": "normal:connie",
+    "name": "Connie",
+    "displayName": "Connie",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Connie.png"
+  },
+  {
+    "id": "normal:cosmo",
+    "name": "Cosmo",
+    "displayName": "Cosmo",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Cosmo.png"
+  },
+  {
+    "id": "normal:finn",
+    "name": "Finn",
+    "displayName": "Finn",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Finn.png"
+  },
+  {
+    "id": "normal:flutter",
+    "name": "Flutter",
+    "displayName": "Flutter",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Flutter.png"
+  },
+  {
+    "id": "normal:gigi",
+    "name": "Gigi",
+    "displayName": "Gigi",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Gigi.png"
+  },
+  {
+    "id": "normal:glisten",
+    "name": "Glisten",
+    "displayName": "Glisten",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Glisten.png"
+  },
+  {
+    "id": "normal:goob",
+    "name": "Goob",
+    "displayName": "Goob",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Goob.png"
+  },
+  {
+    "id": "normal:looey",
+    "name": "Looey",
+    "displayName": "Looey",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Looey.png"
+  },
+  {
+    "id": "normal:poppy",
+    "name": "Poppy",
+    "displayName": "Poppy",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Poppy.png"
+  },
+  {
+    "id": "normal:razzle-dazzle",
+    "name": "Razzle & Dazzle",
+    "displayName": "Razzle & Dazzle",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Razzle & Dazzle.png"
+  },
+  {
+    "id": "normal:rodger",
+    "name": "Rodger",
+    "displayName": "Rodger",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Rodger.png"
+  },
+  {
+    "id": "normal:scraps",
+    "name": "Scraps",
+    "displayName": "Scraps",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Scraps.png"
+  },
+  {
+    "id": "normal:shrimpo",
+    "name": "Shrimpo",
+    "displayName": "Shrimpo",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Shrimpo.png"
+  },
+  {
+    "id": "normal:squirm",
+    "name": "Squirm",
+    "displayName": "Squirm",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Squirm.png"
+  },
+  {
+    "id": "normal:teagan",
+    "name": "Teagan",
+    "displayName": "Teagan",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Teagan.png"
+  },
+  {
+    "id": "normal:tisha",
+    "name": "Tisha",
+    "displayName": "Tisha",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Tisha.png"
+  },
+  {
+    "id": "normal:toodles",
+    "name": "Toodles",
+    "displayName": "Toodles",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Toodles.png"
+  },
+  {
+    "id": "normal:waxwell",
+    "name": "Waxwell",
+    "displayName": "Waxwell",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Waxwell.png"
+  },
+  {
+    "id": "normal:yatta",
+    "name": "Yatta",
+    "displayName": "Yatta",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Yatta.png"
+  },
+  {
+    "id": "normal:coal",
+    "name": "Coal",
+    "displayName": "Coal",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Coal.png"
+  },
+  {
+    "id": "normal:cocoa",
+    "name": "Cocoa",
+    "displayName": "Cocoa",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Cocoa.png"
+  },
+  {
+    "id": "normal:eclipse",
+    "name": "Eclipse",
+    "displayName": "Eclipse",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Eclipse.png"
+  },
+  {
+    "id": "normal:eggson",
+    "name": "Eggson",
+    "displayName": "Eggson",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Eggson.png"
+  },
+  {
+    "id": "normal:flyte",
+    "name": "Flyte",
+    "displayName": "Flyte",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Flyte.png"
+  },
+  {
+    "id": "normal:ginger",
+    "name": "Ginger",
+    "displayName": "Ginger",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Ginger.png"
+  },
+  {
+    "id": "normal:ribecca",
+    "name": "Ribecca",
+    "displayName": "Ribecca",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Ribecca.png"
+  },
+  {
+    "id": "normal:rudie",
+    "name": "Rudie",
+    "displayName": "Rudie",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Rudie.png"
+  },
+  {
+    "id": "normal:soulvester",
+    "name": "Soulvester",
+    "displayName": "Soulvester",
+    "category": "normal",
+    "edition": "standard",
+    "image": "normal/Soulvester.png"
+  },
+  {
+    "id": "mains:astro",
+    "name": "Astro",
+    "displayName": "Astro",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Astro.png"
+  },
+  {
+    "id": "mains:pebble",
+    "name": "Pebble",
+    "displayName": "Pebble",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Pebble.png"
+  },
+  {
+    "id": "mains:shelly",
+    "name": "Shelly",
+    "displayName": "Shelly",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Shelly.png"
+  },
+  {
+    "id": "mains:sprout",
+    "name": "Sprout",
+    "displayName": "Sprout",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Sprout.png"
+  },
+  {
+    "id": "mains:vee",
+    "name": "Vee",
+    "displayName": "Vee",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Vee.png"
+  },
+  {
+    "id": "mains:bassie",
+    "name": "Bassie",
+    "displayName": "Bassie",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Bassie.png"
+  },
+  {
+    "id": "mains:bobette",
+    "name": "Bobette",
+    "displayName": "Bobette",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Bobette.png"
+  },
+  {
+    "id": "mains:gourdy",
+    "name": "Gourdy",
+    "displayName": "Gourdy",
+    "category": "mains",
+    "edition": "standard",
+    "image": "mains/Gourdy.png"
+  },
+  {
+    "id": "lethals:dandy",
+    "name": "Dandy",
+    "displayName": "Dandy",
+    "category": "lethals",
+    "edition": "standard",
+    "image": "lethals/Dandy.png"
+  },
+  {
+    "id": "lethals:dessa",
+    "name": "Dessa",
+    "displayName": "Dessa",
+    "category": "lethals",
+    "edition": "standard",
+    "image": "lethals/Dessa.png"
+  },
+  {
+    "id": "lethals:dioda",
+    "name": "Dioda",
+    "displayName": "Dioda",
+    "category": "lethals",
+    "edition": "standard",
+    "image": "lethals/Dioda.png"
+  },
+  {
+    "id": "lethals:dyle",
+    "name": "Dyle",
+    "displayName": "Dyle",
+    "category": "lethals",
+    "edition": "standard",
+    "image": "lethals/Dyle.png"
+  },
+  {
+    "id": "special:dessa_fullart",
+    "name": "Dessa",
+    "displayName": "Dessa (Full Art)",
+    "category": "special",
+    "edition": "fullart",
+    "image": "special/fullart/Dessa.png"
+  },
+  {
+    "id": "special:dioda_fullart",
+    "name": "Dioda",
+    "displayName": "Dioda (Full Art)",
+    "category": "special",
+    "edition": "fullart",
+    "image": "special/fullart/Dioda.png"
+  },
+  {
+    "id": "special:brightney_fullart",
+    "name": "Brightney",
+    "displayName": "Brightney (Full Art)",
+    "category": "special",
+    "edition": "fullart",
+    "image": "special/fullart/Brightney.png"
+  },
+  {
+    "id": "special:vee_fullart",
+    "name": "Vee",
+    "displayName": "Vee (Full Art)",
+    "category": "special",
+    "edition": "fullart",
+    "image": "special/fullart/Vee.png"
+  },
+  {
+    "id": "special:finn-shrimpo_fullart",
+    "name": "Finn + Shrimpo",
+    "displayName": "Finn + Shrimpo (Full Art)",
+    "category": "special",
+    "edition": "fullart",
+    "image": "special/fullart/Finn + Shrimpo.png"
+  },
+  {
+    "id": "special:astro_fullart",
+    "name": "Astro",
+    "displayName": "Astro (Full Art)",
+    "category": "special",
+    "edition": "fullart",
+    "image": "special/fullart/Astro.png"
+  }
+]
