@@ -3,6 +3,7 @@ const path = require('node:path');
 
 const economy = require('./economy');
 const cards = require('./cards');
+const market = require('./market');
 
 const root = path.join(__dirname, '..');
 const dataFolder = path.join(root, 'data');
@@ -40,9 +41,7 @@ const defaultPacks = {
             price: 100,
             amount: 2,
             enabled: true,
-            odds: [
-                { category: 'normal', chance: 100 }
-            ]
+            odds: [{ category: 'normal', chance: 100 }]
         },
         rare: {
             name: 'Rare Pack',
@@ -59,9 +58,7 @@ const defaultPacks = {
             price: 500,
             amount: 5,
             enabled: true,
-            odds: [
-                { category: 'mains', chance: 100 }
-            ]
+            odds: [{ category: 'mains', chance: 100 }]
         },
         god: {
             name: 'God Pack',
@@ -201,8 +198,7 @@ function createCard(details) {
         throw new Error('Card name cannot be empty.');
     }
 
-    const image = details.image ||
-        `${category}/placeholder.png`;
+    const image = details.image || `${category}/placeholder.png`;
 
     return cards.addCardDefinition({
         name,
@@ -282,6 +278,13 @@ function deleteCard(cardId) {
 
     savePacks(packs);
 
+    // Remove the card from the Card Shop if it is listed.
+    try {
+        market.removeListing(cardId);
+    } catch {
+        // It may not have been listed.
+    }
+
     return cards.removeCardDefinition(cardId);
 }
 
@@ -357,7 +360,6 @@ function deletePack(id) {
     delete data.packs[id];
     savePacks(data);
 
-    // Remove the pack from the Special Shop too.
     const shop = getSpecialShop();
 
     shop.items = shop.items.filter(
@@ -451,11 +453,7 @@ function addSpecialShopPack(packId, price) {
         throw new Error('That pack is already in the Special Shop.');
     }
 
-    shop.items.push({
-        packId,
-        price
-    });
-
+    shop.items.push({ packId, price });
     saveSpecialShop(shop);
 
     return true;
@@ -493,10 +491,60 @@ function editSpecialShopPackPrice(packId, price) {
     }
 
     item.price = price;
-
     saveSpecialShop(shop);
 
     return true;
+}
+
+// CARD SHOP MANAGEMENT
+
+function getCardShop() {
+    const data = market.readMarket();
+
+    return {
+        enabled: data.enabled !== false,
+        listings: market.getListings()
+    };
+}
+
+function setCardShopEnabled(enabled) {
+    return market.setEnabled(enabled);
+}
+
+function addCardShopListing(cardId, basePrice) {
+    const card = cards.getCardById(cardId);
+
+    if (!card) {
+        throw new Error('Card not found. Create it in the Cards section first.');
+    }
+
+    validateAmount(basePrice, 1, 1000000000);
+
+    if (card.category === 'special' && basePrice < 1250) {
+        throw new Error('Special cards must have a base price of at least 1,250 MossCoins.');
+    }
+
+    return market.addListing(cardId, basePrice);
+}
+
+function editCardShopPrice(cardId, basePrice) {
+    const card = cards.getCardById(cardId);
+
+    if (!card) {
+        throw new Error('Card not found.');
+    }
+
+    validateAmount(basePrice, 1, 1000000000);
+
+    if (card.category === 'special' && basePrice < 1250) {
+        throw new Error('Special cards must have a base price of at least 1,250 MossCoins.');
+    }
+
+    return market.editBasePrice(cardId, basePrice);
+}
+
+function removeCardShopListing(cardId) {
+    return market.removeListing(cardId);
 }
 
 // EXPORTS
@@ -527,5 +575,11 @@ module.exports = {
     setSpecialShopEnabled,
     addSpecialShopPack,
     removeSpecialShopPack,
-    editSpecialShopPackPrice
+    editSpecialShopPackPrice,
+
+    getCardShop,
+    setCardShopEnabled,
+    addCardShopListing,
+    editCardShopPrice,
+    removeCardShopListing
 };

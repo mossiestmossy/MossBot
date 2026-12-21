@@ -128,6 +128,19 @@ client.on(Events.InteractionCreate, async interaction => {
 client.once(Events.ClientReady, async () => {
   console.log(`MossBot is online as ${client.user.tag}!`);
 
+  // Set MossBot's Discord presence
+  client.user.setPresence({
+    activities: [
+      {
+        name: "Dandy’s World",
+        type: 0
+      }
+    ],
+    status: 'online'
+  });
+
+  console.log('MossBot status set to Playing Dandy’s World!');
+
   try {
     await registerCommands();
   } catch (error) {

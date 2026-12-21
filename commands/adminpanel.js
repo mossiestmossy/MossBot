@@ -1,4 +1,3 @@
-
 const {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -54,7 +53,8 @@ function dashboard() {
             ),
             row(
                 button('admin_section_odds', 'Odds'),
-                button('admin_section_specialshop', 'Special Shop')
+                button('admin_section_specialshop', 'Special Shop'),
+                button('admin_section_cardshop', 'Card Shop')
             )
         ]
     };
@@ -66,7 +66,8 @@ function section(sectionName, page = 0) {
         cards: 'Manage the card database.\n\nCreate, edit and delete collectible cards.',
         packs: 'Manage all standard and special packs.\n\nCreate packs, edit prices and quantities, and control availability.',
         odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
-        specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.'
+        specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.',
+        cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.'
     };
 
     const titles = {
@@ -74,7 +75,8 @@ function section(sectionName, page = 0) {
         cards: '🃏 Card Manager',
         packs: '📦 Pack Manager',
         odds: '🎲 Odds Manager',
-        specialshop: '🛍️ Special Shop Manager'
+        specialshop: '🛍️ Special Shop Manager',
+        cardshop: '💳 Card Shop Manager'
     };
 
     const embed = new EmbedBuilder()
@@ -135,18 +137,8 @@ function section(sectionName, page = 0) {
                 button('admin_action_deletecard', 'Delete Card', ButtonStyle.Danger)
             ),
             row(
-                button(
-                    'admin_cards_previous',
-                    'Previous Page',
-                    ButtonStyle.Secondary,
-                    page === 0
-                ),
-                button(
-                    'admin_cards_next',
-                    'Next Page',
-                    ButtonStyle.Secondary,
-                    page >= totalPages - 1
-                )
+                button('admin_cards_previous', 'Previous Page', ButtonStyle.Secondary, page === 0),
+                button('admin_cards_next', 'Next Page', ButtonStyle.Secondary, page >= totalPages - 1)
             )
         ];
     }
@@ -187,6 +179,89 @@ function section(sectionName, page = 0) {
                 button('admin_action_editshoppackprice', 'Change Pack Price')
             )
         ];
+    }
+
+    // CARD SHOP
+    if (sectionName === 'cardshop') {
+        try {
+            const shop = admin.getCardShop();
+            const listings = shop.listings || [];
+
+            const totalPages = Math.max(
+                1,
+                Math.ceil(listings.length / PAGE_SIZE)
+            );
+
+            page = Math.max(0, Math.min(page, totalPages - 1));
+
+            const pageListings = listings.slice(
+                page * PAGE_SIZE,
+                page * PAGE_SIZE + PAGE_SIZE
+            );
+
+            embed.addFields(
+                {
+                    name: 'Shop Status',
+                    value: shop.enabled ? '🟢 Enabled' : '🔴 Disabled',
+                    inline: true
+                },
+                {
+                    name: 'Listed Cards',
+                    value: String(listings.length),
+                    inline: true
+                }
+            );
+
+            const listingText = pageListings.map(item => {
+                const name = item.card.displayName || item.card.name;
+
+                return (
+                    `• **${name}** (${item.card.category})\n` +
+                    `Base: ${item.basePrice.toLocaleString()} · ` +
+                    `Current: **${item.marketValue.toLocaleString()}** MossCoins\n` +
+                    `Global copies: ${item.supply.toLocaleString()}`
+                );
+            }).join('\n\n');
+
+            embed.addFields({
+                name: 'Listed Cards',
+                value: listingText || 'No cards have been added to the Card Shop.'
+            });
+
+            embed.addFields({
+                name: 'Page',
+                value: `${page + 1} of ${totalPages}`
+            });
+
+            embed.addFields({
+                name: 'Default Base Prices',
+                value:
+                    'Normal: 50\n' +
+                    'Mains: 275\n' +
+                    'Lethals: 1,000\n' +
+                    'Special: 1,250 minimum'
+            });
+
+            components = [
+                row(
+                    button('admin_action_toggle_cardshop', 'Enable / Disable Shop'),
+                    button('admin_action_addcardshop', 'Add Card', ButtonStyle.Success)
+                ),
+                row(
+                    button('admin_action_editcardshopprice', 'Change Card Price'),
+                    button('admin_action_removecardshop', 'Remove Card', ButtonStyle.Danger)
+                ),
+                row(
+                    button('admin_cardshop_previous', 'Previous Page', ButtonStyle.Secondary, page === 0),
+                    button('admin_cardshop_next', 'Next Page', ButtonStyle.Secondary, page >= totalPages - 1)
+                )
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
     }
 
     // REGISTERED PACK LIST
@@ -235,8 +310,7 @@ function section(sectionName, page = 0) {
                 },
                 {
                     name: 'Available Packs',
-                    value: listedPacks.slice(0, 15).join('\n') ||
-                        'No packs listed.'
+                    value: listedPacks.slice(0, 15).join('\n') || 'No packs listed.'
                 }
             );
         } catch (error) {
@@ -337,7 +411,7 @@ function getModal(action) {
             paragraph('odds', 'odds JSON array')
         ]),
 
-        toggle_shop: () => makeModal('toggle_shop', 'Change Shop Status', [
+        toggle_shop: () => makeModal('toggle_shop', 'Change Special Shop Status', [
             short('enabled', 'Enter true or false')
         ]),
 
@@ -353,6 +427,24 @@ function getModal(action) {
         editshoppackprice: () => makeModal('editshoppackprice', 'Change Special Shop Price', [
             short('packId', 'Pack ID'),
             short('price', 'New Special Shop price')
+        ]),
+
+        toggle_cardshop: () => makeModal('toggle_cardshop', 'Change Card Shop Status', [
+            short('enabled', 'Enter true or false')
+        ]),
+
+        addcardshop: () => makeModal('addcardshop', 'Add Card to Card Shop', [
+            short('cardId', 'Existing card ID'),
+            short('basePrice', 'Base price in MossCoins')
+        ]),
+
+        editcardshopprice: () => makeModal('editcardshopprice', 'Change Card Base Price', [
+            short('cardId', 'Listed card ID'),
+            short('basePrice', 'New base price')
+        ]),
+
+        removecardshop: () => makeModal('removecardshop', 'Remove Card from Shop', [
+            short('cardId', 'Listed card ID')
         ])
     };
 
@@ -514,6 +606,52 @@ async function handleModal(interaction) {
                 );
                 break;
 
+            // CARD SHOP
+            case 'toggle_cardshop': {
+                const value = getText(interaction, 'enabled').toLowerCase();
+
+                if (!['true', 'false'].includes(value)) {
+                    throw new Error('Enter true or false.');
+                }
+
+                admin.setCardShopEnabled(value === 'true');
+                result = `Card Shop ${value === 'true' ? 'enabled' : 'disabled'}.`;
+                break;
+            }
+
+            case 'addcardshop': {
+                const listing = admin.addCardShopListing(
+                    getText(interaction, 'cardId'),
+                    getNumber(interaction, 'basePrice', 1)
+                );
+
+                result =
+                    `Added **${listing.card.displayName || listing.card.name}** to the Card Shop.\n` +
+                    `Base price: ${listing.basePrice.toLocaleString()} MossCoins.\n` +
+                    `Current market value: ${listing.marketValue.toLocaleString()} MossCoins.`;
+                break;
+            }
+
+            case 'editcardshopprice': {
+                const listing = admin.editCardShopPrice(
+                    getText(interaction, 'cardId'),
+                    getNumber(interaction, 'basePrice', 1)
+                );
+
+                result =
+                    `Updated **${listing.card.displayName || listing.card.name}**.\n` +
+                    `New base price: ${listing.basePrice.toLocaleString()} MossCoins.\n` +
+                    `Current market value: ${listing.marketValue.toLocaleString()} MossCoins.`;
+                break;
+            }
+
+            case 'removecardshop':
+                admin.removeCardShopListing(
+                    getText(interaction, 'cardId')
+                );
+                result = 'Card removed from the Card Shop.';
+                break;
+
             default:
                 throw new Error('Unknown admin operation.');
         }
@@ -546,6 +684,7 @@ module.exports = {
         }
 
         let currentPage = 0;
+        let currentSection = 'dashboard';
 
         await interaction.reply({
             ...dashboard(),
@@ -570,41 +709,43 @@ module.exports = {
 
                 if (i.customId === 'admin_back') {
                     currentPage = 0;
+                    currentSection = 'dashboard';
                     return i.update(dashboard());
                 }
 
                 if (i.customId.startsWith('admin_section_')) {
-                    const currentSection = i.customId.replace(
-                        'admin_section_',
-                        ''
-                    );
-
+                    currentSection = i.customId.replace('admin_section_', '');
                     currentPage = 0;
                     return i.update(section(currentSection, currentPage));
                 }
 
-                if (i.customId === 'admin_cards_previous') {
+                if (
+                    i.customId === 'admin_cards_previous' ||
+                    i.customId === 'admin_cardshop_previous'
+                ) {
                     currentPage = Math.max(0, currentPage - 1);
-                    return i.update(section('cards', currentPage));
+                    return i.update(section(currentSection, currentPage));
                 }
 
-                if (i.customId === 'admin_cards_next') {
-                    const totalCards = admin.getAllCards().length;
+                if (
+                    i.customId === 'admin_cards_next' ||
+                    i.customId === 'admin_cardshop_next'
+                ) {
+                    const totalItems = currentSection === 'cards'
+                        ? admin.getAllCards().length
+                        : admin.getCardShop().listings.length;
+
                     const totalPages = Math.max(
                         1,
-                        Math.ceil(totalCards / PAGE_SIZE)
+                        Math.ceil(totalItems / PAGE_SIZE)
                     );
 
                     currentPage = Math.min(totalPages - 1, currentPage + 1);
-                    return i.update(section('cards', currentPage));
+                    return i.update(section(currentSection, currentPage));
                 }
 
                 if (i.customId.startsWith('admin_action_')) {
-                    const action = i.customId.replace(
-                        'admin_action_',
-                        ''
-                    );
-
+                    const action = i.customId.replace('admin_action_', '');
                     const modal = getModal(action);
 
                     if (!modal) {

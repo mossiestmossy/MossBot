@@ -5,8 +5,7 @@ const {
     StringSelectMenuBuilder,
     ButtonBuilder,
     ButtonStyle,
-    AttachmentBuilder,
-    EmbedBuilder
+    AttachmentBuilder
 } = require('discord.js');
 
 const economy = require('../utils/economy');
@@ -36,7 +35,13 @@ function drawCard(pack) {
             }
 
             if (entry.category) {
-                return cards.getRandomCard(entry.category);
+                const card = cards.getRandomCard(entry.category);
+
+                if (!card) {
+                    throw new Error(`No cards found in category: ${entry.category}`);
+                }
+
+                return card;
             }
 
             throw new Error('Invalid pack odds entry.');
@@ -79,7 +84,9 @@ module.exports = {
                 if (
                     !Number.isSafeInteger(item.price) ||
                     item.price < 0
-                ) return null;
+                ) {
+                    return null;
+                }
 
                 return {
                     packId: item.packId,
@@ -121,7 +128,6 @@ module.exports = {
         const buttonRow = new ActionRowBuilder()
             .addComponents(buyButton);
 
-        // The shop is private while the user chooses.
         await interaction.reply({
             content:
                 '✨ **MOSSBOT SPECIAL SHOP** ✨\n\n' +
@@ -176,7 +182,6 @@ module.exports = {
             }
 
             if (i.customId === 'specialshop_buy') {
-                // Acknowledge the click immediately.
                 await i.deferUpdate();
 
                 if (purchased) return;
@@ -237,70 +242,41 @@ module.exports = {
                     // Charge the player.
                     economy.addCoins(i.user.id, -item.price);
 
-                    // Add the cards to their collection.
-                    for (const card of rewards) {
+                    // Add cards to the collection and prepare images.
+                    const attachments = [];
+                    const descriptions = [];
+
+                    for (let index = 0; index < rewards.length; index++) {
+                        const card = rewards[index];
+
                         economy.addCard(i.user.id, card.id);
+
+                        const imagePath = cards.getCardImage(card);
+
+                        attachments.push(
+                            new AttachmentBuilder(imagePath, {
+                                name: `card_${index + 1}.png`
+                            })
+                        );
+
+                        descriptions.push(
+                            `**${index + 1}. ${card.displayName || card.name}** — ${card.category.toUpperCase()}`
+                        );
                     }
 
                     purchased = true;
                     collector.stop();
 
-                    // Prepare the public card reveals.
-                    const attachments = [];
-                    const embeds = [];
-
-                    for (let index = 0; index < rewards.length; index++) {
-                        const card = rewards[index];
-                        const cardName = card.displayName || card.name;
-
-                        try {
-                            const imagePath = cards.getCardImage(card);
-                            const fileName = `revealed_card_${index + 1}.png`;
-
-                            attachments.push(
-                                new AttachmentBuilder(imagePath, {
-                                    name: fileName
-                                })
-                            );
-
-                            embeds.push(
-                                new EmbedBuilder()
-                                    .setColor(0x8B72C7)
-                                    .setTitle(`🎴 ${cardName}`)
-                                    .setImage(`attachment://${fileName}`)
-                            );
-                        } catch (imageError) {
-                            console.error(
-                                `Could not load image for ${cardName}:`,
-                                imageError
-                            );
-
-                            embeds.push(
-                                new EmbedBuilder()
-                                    .setColor(0x8B72C7)
-                                    .setTitle(`🎴 ${cardName}`)
-                                    .setDescription('Card image unavailable.')
-                            );
-                        }
-                    }
-
-                    const rewardNames = rewards.map(
-                        (card, index) =>
-                            `**${index + 1}.** ${card.displayName || card.name}`
-                    ).join('\n');
-
-                    // Announce the opening publicly in the channel.
+                    // Public card reveal, matching the normal shop.
                     await interaction.channel.send({
                         content:
-                            `🎉 **${interaction.user.username} opened ${pack.name}!**\n\n` +
-                            `🪙 Cost: **${item.price.toLocaleString()} MossCoins**\n\n` +
-                            `**Cards revealed:**\n${rewardNames}\n\n` +
-                            'All cards have been added to their collection!',
-                        embeds,
+                            `🌼 **${i.user.username} opened ${pack.name}!**\n\n` +
+                            descriptions.join('\n') +
+                            `\n\n🪙 Spent: **${item.price.toLocaleString()} MossCoins**`,
                         files: attachments
                     });
 
-                    // Delete the private shop after the public reveal.
+                    // Delete the private shop after the reveal.
                     await interaction.deleteReply().catch(error => {
                         console.error('Could not delete private shop:', error);
                     });
@@ -310,8 +286,7 @@ module.exports = {
 
                     await message.edit({
                         content:
-                            `❌ Something went wrong while opening the pack.\n` +
-                            `Error: ${error.message}\n\n` +
+                            '❌ Something went wrong while opening the pack.\n' +
                             'Please contact an administrator.',
                         components: []
                     }).catch(console.error);
