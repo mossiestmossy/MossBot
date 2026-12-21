@@ -219,12 +219,24 @@ function claimDaily(userId, reward) {
 
     const user = data.users[userId];
     const now = Date.now();
-    const cooldown = 24 * 60 * 60 * 1000;
 
-    if (now - user.lastDaily < cooldown) {
+    // Compare UTC calendar dates, not a rolling 24-hour cooldown.
+    const todayUTC = new Date(now).toISOString().slice(0, 10);
+
+    const lastClaimDate = user.lastDaily
+        ? new Date(user.lastDaily).toISOString().slice(0, 10)
+        : null;
+
+    if (lastClaimDate === todayUTC) {
+        const nextMidnight = Date.UTC(
+            new Date(now).getUTCFullYear(),
+            new Date(now).getUTCMonth(),
+            new Date(now).getUTCDate() + 1
+        );
+
         return {
             success: false,
-            remaining: cooldown - (now - user.lastDaily)
+            remaining: nextMidnight - now
         };
     }
 

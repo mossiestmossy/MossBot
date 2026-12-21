@@ -21,7 +21,7 @@ module.exports = {
             .addFields({
                 name: '🪙 ECONOMY',
                 value:
-                    '`/daily` — Claim 200 MossCoins every 24 hours.\n' +
+                    '`/daily` — Claim 200 MossCoins every day. Resets at midnight UTC+0.\n' +
                     '`/balance` — Check your MossCoin balance.'
             })
 
@@ -32,7 +32,20 @@ module.exports = {
                     '`/specialshop` — Browse the Special Shop.\n' +
                     '`/collection` — View your card collection.\n' +
                     '`/display` — Show off a card you own.\n' +
-                    '`/trade` — Trade cards with another player.'
+                    '`/sell` — Sell cards for 80% of their current market value.\n' +
+                    '`/trade` — Trade cards and MossCoins with another player.'
+            })
+
+            .addFields({
+                name: '📈 CARD MARKET',
+                value:
+                    '`/cardshop` — Browse and buy individual cards.\n' +
+                    '`/stocks` — Check card values and global ownership.\n\n' +
+                    '**Market information:**\n' +
+                    '• Card values change depending on how many copies exist.\n' +
+                    '• Lower supply generally means higher market value.\n' +
+                    '• Higher supply generally means lower market value.\n' +
+                    '• Selling a card pays 80% of its current market value.'
             })
 
             .addFields({
@@ -63,7 +76,7 @@ module.exports = {
             .addFields({
                 name: '🔒 ADMIN COMMANDS',
                 value:
-                    '`/admin` — Manage cards, packs and shop settings.\n' +
+                    '`/admin` — Manage cards, packs, odds and shop settings.\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
                     '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
@@ -76,7 +89,8 @@ module.exports = {
                     '• Duplicate cards are possible.\n' +
                     '• Card categories include Normal, Mains, Lethals and Special.\n' +
                     '• Rare is a pack type, not a card category.\n' +
-                    '• Special Shop packs are managed by administrators.'
+                    '• Special Shop packs are managed by administrators.\n' +
+                    '• Card Shop listings and base prices are managed by administrators.'
             })
 
             .setFooter({

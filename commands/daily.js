@@ -22,13 +22,20 @@ module.exports = {
             );
 
             return interaction.reply({
-                content: `You've already claimed your daily MossCoins! Come back in **${hours}h ${minutes}m**.`,
+                content:
+                    `You've already claimed your daily MossCoins!\n` +
+                    `Your next claim is available at **00:00 UTC** ` +
+                    `(in **${hours}h ${minutes}m**).`,
                 ephemeral: true
             });
         }
 
         await interaction.reply({
-            content: `🌿 **Daily claimed!**\n\nYou received **${reward} MossCoins**!\nYour new balance is **${result.balance} MossCoins**.`
+            content:
+                `🌿 **Daily claimed!**\n\n` +
+                `You received **${reward} MossCoins**!\n` +
+                `Your new balance is **${result.balance} MossCoins**.\n\n` +
+                `Your next daily resets at **00:00 UTC**.`
         });
     }
 };
