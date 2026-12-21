@@ -61,8 +61,25 @@ async function registerCommands() {
 // Handle interactions
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    // Handle admin panel modal submissions
+    // Handle modal submissions
     if (interaction.isModalSubmit()) {
+      // Money trading modal
+      if (interaction.customId.startsWith('trade_money_modal_')) {
+        const tradeCommand = client.commands.get('trade');
+
+        if (tradeCommand?.handleModal) {
+          await tradeCommand.handleModal(interaction);
+        } else {
+          await interaction.reply({
+            content: 'The trade form handler is not available.',
+            ephemeral: true
+          });
+        }
+
+        return;
+      }
+
+      // Admin panel modals
       const adminCommand = client.commands.get('admin');
 
       if (adminCommand?.handleModal) {

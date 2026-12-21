@@ -5,13 +5,17 @@ const {
     ButtonBuilder,
     ButtonStyle,
     StringSelectMenuBuilder,
-    EmbedBuilder
+    EmbedBuilder,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle
 } = require('discord.js');
 
 const economy = require('../utils/economy');
 const cardSystem = require('../utils/cards');
 
 const activeTrades = new Set();
+const tradeSessions = new Map();
 const PAGE_SIZE = 25;
 
 function getCardOptions(userId) {
@@ -72,41 +76,48 @@ function parseOffer(values) {
     }));
 }
 
-function describeOffer(offer) {
-    if (!offer.length) return '*Nothing selected yet.*';
-
-    const text = offer.map(card => {
+function describeOffer(offer, coins) {
+    const lines = offer.map(card => {
         const info = cardSystem.getCardById(card.cardName);
         const name = info
             ? info.displayName || info.name
             : card.cardName;
 
         return `• **${name}** ×${card.amount}`;
-    }).join('\n');
+    });
 
-    return text.length > 950
-        ? text.slice(0, 947) + '...'
-        : text;
+    if (coins > 0) {
+        lines.push(`• 🪙 **${coins.toLocaleString()} MossCoins**`);
+    }
+
+    if (lines.length === 0) return '*Nothing offered yet.*';
+
+    const result = lines.join('\n');
+
+    return result.length > 950
+        ? result.slice(0, 947) + '...'
+        : result;
 }
 
 function createTradeEmbed(trade) {
     return new EmbedBuilder()
         .setColor(0x79BFA1)
-        .setTitle('🌼 MOSSBOT CARD TRADE')
+        .setTitle('🌼 MOSSBOT CARD & COIN TRADE')
         .setDescription(
-            'Choose your cards using the dropdown menus.\n' +
-            'Use the Previous and Next buttons to browse more cards.\n\n' +
-            'Both players must confirm before the trade is completed.'
+            'Choose cards using your own dropdown menu.\n' +
+            'Use Previous and Next to browse your card pages.\n' +
+            'Press Set Coins to enter your MossCoin offer.\n\n' +
+            'Both players must confirm before the trade completes.'
         )
         .addFields(
             {
                 name: `${trade.user1Name}'s Offer`,
-                value: describeOffer(trade.offer1),
+                value: describeOffer(trade.offer1, trade.coins1),
                 inline: true
             },
             {
                 name: `${trade.user2Name}'s Offer`,
-                value: describeOffer(trade.offer2),
+                value: describeOffer(trade.offer2, trade.coins2),
                 inline: true
             },
             {
@@ -170,6 +181,17 @@ function createPlayerComponents(trade, playerNumber) {
                 .setDisabled(result.page === 0),
 
             new ButtonBuilder()
+                .setCustomId(`trade_money${playerNumber}`)
+                .setLabel(
+                    `Set Coins (${(
+                        playerNumber === 1
+                            ? trade.coins1
+                            : trade.coins2
+                    ).toLocaleString()})`
+                )
+                .setStyle(ButtonStyle.Primary),
+
+            new ButtonBuilder()
                 .setCustomId(`trade_page${playerNumber}_next`)
                 .setLabel('Next ▶')
                 .setStyle(ButtonStyle.Secondary)
@@ -205,16 +227,127 @@ function createTradeComponents(trade) {
     return rows;
 }
 
+function resetConfirmations(trade) {
+    trade.confirm1 = false;
+    trade.confirm2 = false;
+}
+
+function makeMoneyModal(trade, playerNumber) {
+    const currentAmount = playerNumber === 1
+        ? trade.coins1
+        : trade.coins2;
+
+    const modal = new ModalBuilder()
+        .setCustomId(`trade_money_modal_${trade.messageId}_${playerNumber}`)
+        .setTitle('Set your MossCoin offer');
+
+    const amountInput = new TextInputBuilder()
+        .setCustomId('coin_amount')
+        .setLabel('MossCoins to offer (enter 0 to remove)')
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder('e.g. 500')
+        .setValue(String(currentAmount))
+        .setRequired(true)
+        .setMaxLength(15);
+
+    modal.addComponents(
+        new ActionRowBuilder().addComponents(amountInput)
+    );
+
+    return modal;
+}
+
+async function handleTradeModal(interaction) {
+    const match = interaction.customId.match(
+        /^trade_money_modal_(\d+)_(1|2)$/
+    );
+
+    if (!match) return false;
+
+    const messageId = match[1];
+    const playerNumber = Number(match[2]);
+    const session = tradeSessions.get(messageId);
+
+    if (!session) {
+        await interaction.reply({
+            content: 'This trade is no longer active.',
+            ephemeral: true
+        });
+        return true;
+    }
+
+    const { trade, message } = session;
+    const expectedUser = playerNumber === 1
+        ? trade.user1
+        : trade.user2;
+
+    if (interaction.user.id !== expectedUser) {
+        await interaction.reply({
+            content: 'You cannot change the other player’s money offer.',
+            ephemeral: true
+        });
+        return true;
+    }
+
+    const rawAmount = interaction.fields.getTextInputValue('coin_amount').trim();
+
+    if (!/^\d+$/.test(rawAmount)) {
+        await interaction.reply({
+            content: 'Enter a valid whole number of MossCoins.',
+            ephemeral: true
+        });
+        return true;
+    }
+
+    const amount = Number(rawAmount);
+
+    if (!Number.isSafeInteger(amount) || amount < 0) {
+        await interaction.reply({
+            content: 'That amount is too large or invalid.',
+            ephemeral: true
+        });
+        return true;
+    }
+
+    const user = economy.getUser(expectedUser);
+
+    if (amount > user.coins) {
+        await interaction.reply({
+            content:
+                `You only have **${user.coins.toLocaleString()} MossCoins**.`,
+            ephemeral: true
+        });
+        return true;
+    }
+
+    if (playerNumber === 1) {
+        trade.coins1 = amount;
+    } else {
+        trade.coins2 = amount;
+    }
+
+    resetConfirmations(trade);
+
+    await interaction.update({
+        embeds: [createTradeEmbed(trade)],
+        components: createTradeComponents(trade)
+    });
+
+    return true;
+}
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('trade')
-        .setDescription('Trade Dandy\'s World cards with another player!')
+        .setDescription('Trade cards and MossCoins with another player.')
         .addUserOption(option =>
             option
                 .setName('user')
                 .setDescription('Who do you want to trade with?')
                 .setRequired(true)
         ),
+
+    handleModal: handleTradeModal,
 
     async execute(interaction) {
         const target = interaction.options.getUser('user');
@@ -255,7 +388,7 @@ module.exports = {
 
         await interaction.reply({
             content:
-                `🌼 **${creator.username}** wants to trade cards with **${target.username}**!\n\n` +
+                `🌼 **${creator.username}** wants to trade with **${target.username}**!\n\n` +
                 `${target}, do you accept?`,
             components: [inviteRow]
         });
@@ -304,12 +437,15 @@ module.exports = {
                 user2: target.id,
                 user1Name: creator.username,
                 user2Name: target.username,
+                messageId: inviteMessage.id,
 
                 offer1: [],
                 offer2: [],
-
                 selected1: [],
                 selected2: [],
+
+                coins1: 0,
+                coins2: 0,
 
                 page1: 0,
                 page2: 0,
@@ -318,8 +454,13 @@ module.exports = {
                 confirm2: false
             };
 
+            tradeSessions.set(inviteMessage.id, {
+                trade,
+                message: inviteMessage
+            });
+
             await i.update({
-                content: '🌼 **Trade accepted!** Choose your cards below.',
+                content: '🌼 **Trade accepted!** Build your offers below.',
                 embeds: [createTradeEmbed(trade)],
                 components: createTradeComponents(trade)
             });
@@ -339,16 +480,33 @@ module.exports = {
                     });
                 }
 
-                // Handle pagination.
-                if (button.customId.startsWith('trade_page')) {
-                    const playerNumber = button.customId.includes('page1') ? 1 : 2;
-                    const correctPlayer = playerNumber === 1
+                if (button.customId.startsWith('trade_money')) {
+                    const playerNumber = Number(button.customId.slice(-1));
+                    const correctUser = playerNumber === 1
                         ? trade.user1
                         : trade.user2;
 
-                    if (button.user.id !== correctPlayer) {
+                    if (button.user.id !== correctUser) {
                         return button.reply({
-                            content: 'You cannot control the other player\'s pages!',
+                            content: 'You cannot change the other player’s money offer!',
+                            ephemeral: true
+                        });
+                    }
+
+                    return button.showModal(
+                        makeMoneyModal(trade, playerNumber)
+                    );
+                }
+
+                if (button.customId.startsWith('trade_page')) {
+                    const playerNumber = button.customId.includes('page1') ? 1 : 2;
+                    const correctUser = playerNumber === 1
+                        ? trade.user1
+                        : trade.user2;
+
+                    if (button.user.id !== correctUser) {
+                        return button.reply({
+                            content: 'You cannot control the other player’s pages!',
                             ephemeral: true
                         });
                     }
@@ -367,19 +525,18 @@ module.exports = {
                     });
                 }
 
-                // Handle card selection.
                 if (
                     button.customId === 'trade_offer1' ||
                     button.customId === 'trade_offer2'
                 ) {
                     const playerNumber = button.customId === 'trade_offer1' ? 1 : 2;
-                    const correctPlayer = playerNumber === 1
+                    const correctUser = playerNumber === 1
                         ? trade.user1
                         : trade.user2;
 
-                    if (button.user.id !== correctPlayer) {
+                    if (button.user.id !== correctUser) {
                         return button.reply({
-                            content: 'You cannot edit the other player\'s offer!',
+                            content: 'You cannot edit the other player’s card offer!',
                             ephemeral: true
                         });
                     }
@@ -389,7 +546,7 @@ module.exports = {
                         : trade.page2;
 
                     const currentOptions = getPage(
-                        getCardOptions(correctPlayer),
+                        getCardOptions(correctUser),
                         currentPage
                     ).options;
 
@@ -399,7 +556,6 @@ module.exports = {
                         ? trade.selected1
                         : trade.selected2;
 
-                    // Keep selections from other pages.
                     const keptSelection = previousSelection.filter(
                         value => !pageValues.includes(value)
                     );
@@ -417,8 +573,7 @@ module.exports = {
                         trade.offer2 = parseOffer(newSelection);
                     }
 
-                    trade.confirm1 = false;
-                    trade.confirm2 = false;
+                    resetConfirmations(trade);
 
                     return button.update({
                         embeds: [createTradeEmbed(trade)],
@@ -426,51 +581,56 @@ module.exports = {
                     });
                 }
 
-                // Handle confirmation.
-                if (button.customId === 'trade_confirm1' && !isPlayer1) {
-                    return button.reply({
-                        content: 'Only the first player can confirm this offer!',
-                        ephemeral: true
-                    });
-                }
-
-                if (button.customId === 'trade_confirm2' && !isPlayer2) {
-                    return button.reply({
-                        content: 'Only the second player can confirm this offer!',
-                        ephemeral: true
-                    });
-                }
-
                 if (
                     button.customId === 'trade_confirm1' ||
                     button.customId === 'trade_confirm2'
                 ) {
-                    if (trade.offer1.length === 0 || trade.offer2.length === 0) {
+                    const playerNumber = button.customId === 'trade_confirm1' ? 1 : 2;
+                    const correctUser = playerNumber === 1
+                        ? trade.user1
+                        : trade.user2;
+
+                    if (button.user.id !== correctUser) {
                         return button.reply({
-                            content: 'Both players must offer at least one card!',
+                            content: 'You cannot confirm the other player’s trade!',
                             ephemeral: true
                         });
                     }
 
-                    if (button.customId === 'trade_confirm1') {
+                    const offer1Exists =
+                        trade.offer1.length > 0 || trade.coins1 > 0;
+                    const offer2Exists =
+                        trade.offer2.length > 0 || trade.coins2 > 0;
+
+                    if (!offer1Exists || !offer2Exists) {
+                        return button.reply({
+                            content: 'Both players must offer at least one card or some MossCoins!',
+                            ephemeral: true
+                        });
+                    }
+
+                    if (playerNumber === 1) {
                         trade.confirm1 = true;
                     } else {
                         trade.confirm2 = true;
                     }
 
                     if (trade.confirm1 && trade.confirm2) {
-                        const success = economy.tradeCards(
+                        const success = economy.tradeAssets(
                             trade.user1,
                             trade.user2,
                             trade.offer1,
-                            trade.offer2
+                            trade.offer2,
+                            trade.coins1,
+                            trade.coins2
                         );
 
                         tradeCollector.stop(success ? 'completed' : 'invalid');
 
                         if (!success) {
                             return button.update({
-                                content: '❌ Trade cancelled! One or both players no longer own the offered cards.',
+                                content:
+                                    '❌ Trade cancelled! One or both players no longer have the cards or MossCoins they offered.',
                                 embeds: [],
                                 components: []
                             });
@@ -480,9 +640,9 @@ module.exports = {
                             content:
                                 `🌼 **TRADE COMPLETED!**\n\n` +
                                 `**${trade.user1Name} gave:**\n` +
-                                `${describeOffer(trade.offer1)}\n\n` +
+                                `${describeOffer(trade.offer1, trade.coins1)}\n\n` +
                                 `**${trade.user2Name} gave:**\n` +
-                                `${describeOffer(trade.offer2)}`,
+                                `${describeOffer(trade.offer2, trade.coins2)}`,
                             embeds: [],
                             components: []
                         });
@@ -498,6 +658,7 @@ module.exports = {
             tradeCollector.on('end', async (collected, reason) => {
                 activeTrades.delete(creator.id);
                 activeTrades.delete(target.id);
+                tradeSessions.delete(inviteMessage.id);
 
                 if (reason === 'time') {
                     await inviteMessage.edit({
