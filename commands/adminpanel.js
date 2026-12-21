@@ -844,30 +844,45 @@ module.exports = {
                     });
                 }
 
+                // Back to dashboard
                 if (i.customId === 'admin_back') {
+                    await i.deferUpdate();
+
                     currentPage = 0;
                     currentSection = 'dashboard';
-                    return i.update(dashboard());
+
+                    return i.editReply(dashboard());
                 }
 
+                // Open a section
                 if (i.customId.startsWith('admin_section_')) {
+                    await i.deferUpdate();
+
                     currentSection = i.customId.replace('admin_section_', '');
                     currentPage = 0;
-                    return i.update(section(currentSection, currentPage));
+
+                    return i.editReply(section(currentSection, currentPage));
                 }
 
+                // Previous page
                 if (
                     i.customId === 'admin_cards_previous' ||
                     i.customId === 'admin_cardshop_previous'
                 ) {
+                    await i.deferUpdate();
+
                     currentPage = Math.max(0, currentPage - 1);
-                    return i.update(section(currentSection, currentPage));
+
+                    return i.editReply(section(currentSection, currentPage));
                 }
 
+                // Next page
                 if (
                     i.customId === 'admin_cards_next' ||
                     i.customId === 'admin_cardshop_next'
                 ) {
+                    await i.deferUpdate();
+
                     const totalItems = currentSection === 'cards'
                         ? admin.getAllCards().length
                         : admin.getCardShop().listings.length;
@@ -878,10 +893,11 @@ module.exports = {
                     );
 
                     currentPage = Math.min(totalPages - 1, currentPage + 1);
-                    return i.update(section(currentSection, currentPage));
+
+                    return i.editReply(section(currentSection, currentPage));
                 }
 
-                // Send the current Daily Shop announcement.
+                // Send the current Daily Shop announcement
                 if (i.customId === 'admin_action_announcedailyshop') {
                     await i.deferReply({ ephemeral: true });
 
@@ -896,15 +912,16 @@ module.exports = {
                     return i.editReply('✅ Daily Shop announcement sent!');
                 }
 
-                // Refresh today's Daily Shop.
+                // Refresh today's Daily Shop
                 if (i.customId === 'admin_action_refreshdailyshop') {
                     await i.deferUpdate();
 
                     dailyshop.refreshShop();
 
-                    return message.edit(section('dailyshop', 0));
+                    return i.editReply(section('dailyshop', 0));
                 }
 
+                // Open a modal
                 if (i.customId.startsWith('admin_action_')) {
                     const action = i.customId.replace('admin_action_', '');
                     const modal = getModal(action);
