@@ -92,6 +92,50 @@ function removeCard(userId, cardName, amount = 1) {
     return true;
 }
 
+// Purchases a Daily Shop card using coins.
+function purchaseDailyShopCard(userId, cardId, price) {
+    if (
+        !userId ||
+        !cardId ||
+        !Number.isSafeInteger(price) ||
+        price < 0
+    ) {
+        return {
+            success: false,
+            reason: 'invalid'
+        };
+    }
+
+    const data = loadData();
+
+    if (!data.users[userId]) {
+        data.users[userId] = createUser();
+    }
+
+    const user = data.users[userId];
+
+    if (
+        !Number.isSafeInteger(user.coins) ||
+        user.coins < price
+    ) {
+        return {
+            success: false,
+            reason: 'funds',
+            balance: user.coins
+        };
+    }
+
+    user.coins -= price;
+    user.cards[cardId] = (user.cards[cardId] || 0) + 1;
+
+    saveData(data);
+
+    return {
+        success: true,
+        balance: user.coins
+    };
+}
+
 function transferCard(fromUser, toUser, cardName, amount = 1) {
     return tradeCards(
         fromUser,
@@ -220,7 +264,6 @@ function claimDaily(userId, reward) {
     const user = data.users[userId];
     const now = Date.now();
 
-    // Compare UTC calendar dates, not a rolling 24-hour cooldown.
     const todayUTC = new Date(now).toISOString().slice(0, 10);
 
     const lastClaimDate = user.lastDaily
@@ -260,5 +303,6 @@ module.exports = {
     transferCard,
     tradeCards,
     tradeAssets,
-    claimDaily
+    claimDaily,
+    purchaseDailyShopCard
 };
