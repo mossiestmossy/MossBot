@@ -76,7 +76,7 @@ function section(sectionName, page = 0) {
         odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
         specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.',
         cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
-        announcements: 'Manage MossBot announcements.\n\nChoose where announcements are sent and send custom messages.',
+        announcements: 'Manage MossBot announcements.\n\nChoose where announcements are sent, send custom announcements, or send a normal message as MossBot in any channel.',
         dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.'
     };
 
@@ -283,6 +283,9 @@ function section(sectionName, page = 0) {
                 ),
                 row(
                     button('admin_action_sendannouncement', 'Send Custom Announcement', ButtonStyle.Success)
+                ),
+                row(
+                    button('admin_action_sendbotmessage', 'Send Message as MossBot', ButtonStyle.Primary)
                 )
             ];
         } catch (error) {
@@ -535,6 +538,11 @@ function getModal(action) {
         sendannouncement: () => makeModal('sendannouncement', 'Send Announcement', [
             short('title', 'Announcement title'),
             paragraph('message', 'Announcement message')
+        ]),
+
+        sendbotmessage: () => makeModal('sendbotmessage', 'Send Message as MossBot', [
+            short('channelId', 'Destination channel ID'),
+            paragraph('message', 'Message MossBot should send')
         ])
     };
 
@@ -786,6 +794,40 @@ async function handleModal(interaction) {
                 );
 
                 result = 'Your announcement has been sent!';
+                break;
+            }
+
+            // SEND A NORMAL MESSAGE AS MOSSBOT
+            case 'sendbotmessage': {
+                const channelId = getText(interaction, 'channelId');
+                const message = getText(interaction, 'message');
+
+                if (!/^\d{17,20}$/.test(channelId)) {
+                    throw new Error('Please enter a valid Discord channel ID.');
+                }
+
+                if (!message) {
+                    throw new Error('Please enter a message to send.');
+                }
+
+                if (message.length > 2000) {
+                    throw new Error('Messages cannot exceed 2,000 characters.');
+                }
+
+                const channel = await interaction.client.channels.fetch(channelId);
+
+                if (!channel || !channel.isTextBased() || !channel.send) {
+                    throw new Error('That channel is unavailable or cannot receive messages.');
+                }
+
+                await channel.send({
+                    content: message,
+                    allowedMentions: {
+                        parse: []
+                    }
+                });
+
+                result = `Your message was sent successfully to <#${channelId}>.`;
                 break;
             }
 

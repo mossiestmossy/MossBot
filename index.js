@@ -250,7 +250,7 @@ client.once(Events.ClientReady, async () => {
   client.user.setPresence({
     activities: [
       {
-        name: "Dandy’s World",
+        name: "Shuffling cards | use /help",
         type: 0
       }
     ],
