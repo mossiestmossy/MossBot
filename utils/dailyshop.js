@@ -1,4 +1,3 @@
-
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -145,9 +144,12 @@ function refreshShop() {
             selected.marketValue
         );
 
+        // Daily Shop price is 20% above market value.
+        const shopPrice = Math.ceil(selected.marketValue * 1.2);
+
         items.push({
             cardId: selected.card.id,
-            price: selected.marketValue,
+            price: shopPrice,
             marketValue: selected.marketValue,
             stock,
             initialStock: stock,
