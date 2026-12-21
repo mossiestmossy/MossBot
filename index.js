@@ -10,6 +10,10 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
+const dailyshop = require('./utils/dailyshop');
+const announcements = require('./utils/announcements');
+const cards = require('./utils/cards');
+
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
 const GUILD_ID = process.env.GUILD_ID;
@@ -21,6 +25,15 @@ if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
+
+// Daily Shop announcement tracking
+const dataFolder = path.join(__dirname, 'data');
+const announcementDateFile = path.join(
+  dataFolder,
+  'dailyshop-announcements.json'
+);
+
+let announcementRunning = false;
 
 // Load command files
 client.commands = new Map();
@@ -56,6 +69,94 @@ async function registerCommands() {
   );
 
   console.log('Slash commands registered!');
+}
+
+// Get the date MossBot last announced
+function getLastAnnouncementDate() {
+  fs.mkdirSync(dataFolder, { recursive: true });
+
+  if (!fs.existsSync(announcementDateFile)) {
+    return null;
+  }
+
+  try {
+    const data = JSON.parse(
+      fs.readFileSync(announcementDateFile, 'utf8')
+    );
+
+    return data.announcedDate || null;
+  } catch {
+    console.error('Daily Shop announcement tracking file is invalid.');
+    return null;
+  }
+}
+
+// Save the date after an announcement succeeds
+function saveAnnouncementDate(date) {
+  fs.mkdirSync(dataFolder, { recursive: true });
+
+  const temporaryFile = `${announcementDateFile}.tmp`;
+
+  fs.writeFileSync(
+    temporaryFile,
+    JSON.stringify({ announcedDate: date }, null, 2)
+  );
+
+  fs.renameSync(temporaryFile, announcementDateFile);
+}
+
+// Build and send the Daily Shop announcement
+async function announceDailyShop() {
+  if (announcementRunning) return;
+
+  announcementRunning = true;
+
+  try {
+    const shop = dailyshop.getShop();
+
+    if (!shop.items || shop.items.length === 0) {
+      console.log('Daily Shop has no cards to announce.');
+      return;
+    }
+
+    if (getLastAnnouncementDate() === shop.date) {
+      return;
+    }
+
+    const lines = shop.items.map((item, index) => {
+      const card = cards.getCardById(item.cardId);
+      const name = card
+        ? (card.displayName || card.name)
+        : item.cardId;
+
+      return [
+        `**${index + 1}. ${name}**`,
+        `Price: **${item.price.toLocaleString('en-GB')} coins**`,
+        `Stock: **${item.stock}/${item.initialStock}**`
+      ].join('\n');
+    });
+
+    const message = [
+      `The Daily Shop has refreshed for **${shop.date} (UTC)**!`,
+      '',
+      ...lines
+    ].join('\n\n');
+
+    await announcements.sendAnnouncement(
+      client,
+      '🌿 Daily Shop is Here!',
+      message
+    );
+
+    saveAnnouncementDate(shop.date);
+
+    console.log(`Daily Shop announcement sent for ${shop.date}!`);
+
+  } catch (error) {
+    console.error('Daily Shop announcement failed:', error.message);
+  } finally {
+    announcementRunning = false;
+  }
 }
 
 // Handle interactions
@@ -163,6 +264,12 @@ client.once(Events.ClientReady, async () => {
   } catch (error) {
     console.error('Command registration failed:', error);
   }
+
+  // Try the Daily Shop announcement immediately
+  await announceDailyShop();
+
+  // Check every minute for a new UTC Daily Shop
+  setInterval(announceDailyShop, 60 * 1000);
 });
 
 client.login(TOKEN);

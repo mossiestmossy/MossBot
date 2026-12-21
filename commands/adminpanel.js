@@ -1,3 +1,4 @@
+
 const {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -11,6 +12,9 @@ const {
 } = require('discord.js');
 
 const admin = require('../utils/admin');
+const announcements = require('../utils/announcements');
+const dailyshop = require('../utils/dailyshop');
+const cards = require('../utils/cards');
 
 const GREEN = 0x78A878;
 const PAGE_SIZE = 15;
@@ -55,6 +59,10 @@ function dashboard() {
                 button('admin_section_odds', 'Odds'),
                 button('admin_section_specialshop', 'Special Shop'),
                 button('admin_section_cardshop', 'Card Shop')
+            ),
+            row(
+                button('admin_section_announcements', 'Announcements'),
+                button('admin_section_dailyshop', 'Daily Shop')
             )
         ]
     };
@@ -67,7 +75,9 @@ function section(sectionName, page = 0) {
         packs: 'Manage all standard and special packs.\n\nCreate packs, edit prices and quantities, and control availability.',
         odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
         specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.',
-        cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.'
+        cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
+        announcements: 'Manage MossBot announcements.\n\nChoose where announcements are sent and send custom messages.',
+        dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.'
     };
 
     const titles = {
@@ -76,7 +86,9 @@ function section(sectionName, page = 0) {
         packs: '📦 Pack Manager',
         odds: '🎲 Odds Manager',
         specialshop: '🛍️ Special Shop Manager',
-        cardshop: '💳 Card Shop Manager'
+        cardshop: '💳 Card Shop Manager',
+        announcements: '📢 Announcements Manager',
+        dailyshop: '🌿 Daily Shop Manager'
     };
 
     const embed = new EmbedBuilder()
@@ -104,15 +116,14 @@ function section(sectionName, page = 0) {
     // CARDS
     if (sectionName === 'cards') {
         const allCards = admin.getAllCards();
-        const totalPages = Math.max(
-            1,
-            Math.ceil(allCards.length / PAGE_SIZE)
-        );
+        const totalPages = Math.max(1, Math.ceil(allCards.length / PAGE_SIZE));
 
         page = Math.max(0, Math.min(page, totalPages - 1));
 
-        const start = page * PAGE_SIZE;
-        const pageCards = allCards.slice(start, start + PAGE_SIZE);
+        const pageCards = allCards.slice(
+            page * PAGE_SIZE,
+            page * PAGE_SIZE + PAGE_SIZE
+        );
 
         embed.addFields({
             name: `Registered Cards (${allCards.length})`,
@@ -159,25 +170,19 @@ function section(sectionName, page = 0) {
     // ODDS
     if (sectionName === 'odds') {
         components = [
-            row(
-                button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary)
-            )
+            row(button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary))
         ];
     }
 
     // SPECIAL SHOP
     if (sectionName === 'specialshop') {
         components = [
-            row(
-                button('admin_action_toggle_shop', 'Enable / Disable Shop')
-            ),
+            row(button('admin_action_toggle_shop', 'Enable / Disable Shop')),
             row(
                 button('admin_action_addshoppack', 'Add Shop Pack', ButtonStyle.Success),
                 button('admin_action_removeshoppack', 'Remove Shop Pack', ButtonStyle.Danger)
             ),
-            row(
-                button('admin_action_editshoppackprice', 'Change Pack Price')
-            )
+            row(button('admin_action_editshoppackprice', 'Change Pack Price'))
         ];
     }
 
@@ -187,11 +192,7 @@ function section(sectionName, page = 0) {
             const shop = admin.getCardShop();
             const listings = shop.listings || [];
 
-            const totalPages = Math.max(
-                1,
-                Math.ceil(listings.length / PAGE_SIZE)
-            );
-
+            const totalPages = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
             page = Math.max(0, Math.min(page, totalPages - 1));
 
             const pageListings = listings.slice(
@@ -264,6 +265,86 @@ function section(sectionName, page = 0) {
         }
     }
 
+    // ANNOUNCEMENTS
+    if (sectionName === 'announcements') {
+        try {
+            const config = announcements.readConfig();
+
+            embed.addFields({
+                name: 'Announcement Channel',
+                value: config.channelId
+                    ? `<#${config.channelId}> (\`${config.channelId}\`)`
+                    : '⚠️ No announcement channel configured.'
+            });
+
+            components = [
+                row(
+                    button('admin_action_setannouncementchannel', 'Set Announcement Channel', ButtonStyle.Primary)
+                ),
+                row(
+                    button('admin_action_sendannouncement', 'Send Custom Announcement', ButtonStyle.Success)
+                )
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
+    }
+
+    // DAILY SHOP
+    if (sectionName === 'dailyshop') {
+        try {
+            const shop = dailyshop.getShop();
+
+            const itemText = shop.items.map((item, index) => {
+                const card = cards.getCardById(item.cardId);
+
+                if (!card) {
+                    return `${index + 1}. Unknown card (\`${item.cardId}\`)`;
+                }
+
+                return (
+                    `**${index + 1}. ${card.displayName || card.name}**\n` +
+                    `Price: ${item.price.toLocaleString()} MossCoins\n` +
+                    `Stock: ${item.stock}/${item.initialStock}`
+                );
+            }).join('\n\n');
+
+            embed.addFields(
+                {
+                    name: 'Shop Date (UTC)',
+                    value: shop.date || 'Unavailable',
+                    inline: true
+                },
+                {
+                    name: 'Cards',
+                    value: String(shop.items.length),
+                    inline: true
+                },
+                {
+                    name: 'Today’s Stock',
+                    value: itemText || 'No cards in today’s shop.'
+                }
+            );
+
+            components = [
+                row(
+                    button('admin_action_announcedailyshop', 'Announce Daily Shop', ButtonStyle.Success)
+                ),
+                row(
+                    button('admin_action_refreshdailyshop', 'Refresh Daily Shop', ButtonStyle.Secondary)
+                )
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
+    }
+
     // REGISTERED PACK LIST
     if (sectionName === 'packs' || sectionName === 'odds') {
         try {
@@ -326,14 +407,14 @@ function section(sectionName, page = 0) {
     return { embeds: [embed], components };
 }
 
-function makeInput(id, label, style = TextInputStyle.Short, required = true) {
+function makeInput(id, label, style = TextInputStyle.Short, required = true, maxLength = 4000) {
     return new ActionRowBuilder().addComponents(
         new TextInputBuilder()
             .setCustomId(id)
             .setLabel(label)
             .setStyle(style)
             .setRequired(required)
-            .setMaxLength(4000)
+            .setMaxLength(maxLength)
     );
 }
 
@@ -348,8 +429,8 @@ function getModal(action) {
     const short = (id, label, required = true) =>
         makeInput(id, label, TextInputStyle.Short, required);
 
-    const paragraph = (id, label) =>
-        makeInput(id, label, TextInputStyle.Paragraph);
+    const paragraph = (id, label, required = true) =>
+        makeInput(id, label, TextInputStyle.Paragraph, required);
 
     const modals = {
         givecoins: () => makeModal('givecoins', 'Give MossCoins', [
@@ -445,6 +526,15 @@ function getModal(action) {
 
         removecardshop: () => makeModal('removecardshop', 'Remove Card from Shop', [
             short('cardId', 'Listed card ID')
+        ]),
+
+        setannouncementchannel: () => makeModal('setannouncementchannel', 'Set Announcement Channel', [
+            short('channelId', 'Discord channel ID')
+        ]),
+
+        sendannouncement: () => makeModal('sendannouncement', 'Send Announcement', [
+            short('title', 'Announcement title'),
+            paragraph('message', 'Announcement message')
         ])
     };
 
@@ -471,6 +561,31 @@ function getJSON(interaction, id) {
     } catch {
         throw new Error('The JSON you entered is invalid.');
     }
+}
+
+function buildDailyShopAnnouncement() {
+    const shop = dailyshop.getShop();
+
+    const lines = shop.items.map((item, index) => {
+        const card = cards.getCardById(item.cardId);
+
+        const name = card
+            ? card.displayName || card.name
+            : item.cardId;
+
+        return (
+            `**${index + 1}. ${name}**\n` +
+            `Price: ${item.price.toLocaleString()} MossCoins\n` +
+            `Stock: ${item.stock}/${item.initialStock}`
+        );
+    });
+
+    return {
+        title: '🌿 Today’s Daily Shop',
+        message:
+            `The Daily Shop has refreshed for **${shop.date} (UTC)**!\n\n` +
+            lines.join('\n\n')
+    };
 }
 
 async function handleModal(interaction) {
@@ -594,9 +709,7 @@ async function handleModal(interaction) {
                 break;
 
             case 'removeshoppack':
-                admin.removeSpecialShopPack(
-                    getText(interaction, 'packId')
-                );
+                admin.removeSpecialShopPack(getText(interaction, 'packId'));
                 break;
 
             case 'editshoppackprice':
@@ -646,11 +759,35 @@ async function handleModal(interaction) {
             }
 
             case 'removecardshop':
-                admin.removeCardShopListing(
-                    getText(interaction, 'cardId')
-                );
+                admin.removeCardShopListing(getText(interaction, 'cardId'));
                 result = 'Card removed from the Card Shop.';
                 break;
+
+            // ANNOUNCEMENTS
+            case 'setannouncementchannel': {
+                const channelId = getText(interaction, 'channelId');
+                announcements.setChannel(channelId);
+                result = `Announcement channel set to <#${channelId}>.`;
+                break;
+            }
+
+            case 'sendannouncement': {
+                const title = getText(interaction, 'title');
+                const message = getText(interaction, 'message');
+
+                if (!title || !message) {
+                    throw new Error('Please provide both a title and a message.');
+                }
+
+                await announcements.sendAnnouncement(
+                    interaction.client,
+                    title,
+                    message
+                );
+
+                result = 'Your announcement has been sent!';
+                break;
+            }
 
             default:
                 throw new Error('Unknown admin operation.');
@@ -744,6 +881,30 @@ module.exports = {
                     return i.update(section(currentSection, currentPage));
                 }
 
+                // Send the current Daily Shop announcement.
+                if (i.customId === 'admin_action_announcedailyshop') {
+                    await i.deferReply({ ephemeral: true });
+
+                    const announcement = buildDailyShopAnnouncement();
+
+                    await announcements.sendAnnouncement(
+                        i.client,
+                        announcement.title,
+                        announcement.message
+                    );
+
+                    return i.editReply('✅ Daily Shop announcement sent!');
+                }
+
+                // Refresh today's Daily Shop.
+                if (i.customId === 'admin_action_refreshdailyshop') {
+                    await i.deferUpdate();
+
+                    dailyshop.refreshShop();
+
+                    return message.edit(section('dailyshop', 0));
+                }
+
                 if (i.customId.startsWith('admin_action_')) {
                     const action = i.customId.replace('admin_action_', '');
                     const modal = getModal(action);
@@ -762,9 +923,13 @@ module.exports = {
 
                 if (!i.replied && !i.deferred) {
                     await i.reply({
-                        content: 'Something went wrong with that panel action.',
+                        content: `Something went wrong: ${error.message}`,
                         ephemeral: true
                     });
+                } else if (i.deferred) {
+                    await i.editReply(
+                        `❌ Something went wrong: ${error.message}`
+                    );
                 }
             }
         });

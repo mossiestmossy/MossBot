@@ -10,7 +10,6 @@ const {
 
 const dailyshop = require('../utils/dailyshop');
 const cards = require('../utils/cards');
-const economy = require('../utils/economy');
 
 function getCardName(cardId) {
     const card = cards.getCardById(cardId);
@@ -30,10 +29,8 @@ function createEmbed(shop, selectedId) {
         );
 
     for (const item of shop.items) {
-        const name = getCardName(item.cardId);
-
         embed.addFields({
-            name: `${name} • ${item.category.toUpperCase()}`,
+            name: `${getCardName(item.cardId)} • ${item.category.toUpperCase()}`,
             value:
                 `🪙 **${item.price.toLocaleString()} MossCoins**\n` +
                 `📦 Stock: **${item.stock}/${item.initialStock}**`
@@ -44,20 +41,14 @@ function createEmbed(shop, selectedId) {
         item => item.cardId === selectedId
     );
 
-    if (selected) {
-        embed.addFields({
-            name: 'Selected card',
-            value:
-                `**${getCardName(selected.cardId)}**\n` +
-                `Price: **${selected.price.toLocaleString()} MossCoins**\n` +
-                `Remaining: **${selected.stock}**`
-        });
-    } else {
-        embed.addFields({
-            name: 'How to buy',
-            value: 'Choose a card from the menu, then press **Buy Card**.'
-        });
-    }
+    embed.addFields({
+        name: selected ? 'Selected card' : 'How to buy',
+        value: selected
+            ? `**${getCardName(selected.cardId)}**\n` +
+              `Price: **${selected.price.toLocaleString()} MossCoins**\n` +
+              `Remaining: **${selected.stock}**`
+            : 'Choose a card from the menu, then press **Buy Card**.'
+    });
 
     embed.setFooter({
         text: `Shop date: ${shop.date} UTC`
@@ -93,9 +84,6 @@ function createComponents(shop, selectedId) {
         });
     }
 
-    const menuRow = new ActionRowBuilder()
-        .addComponents(menu);
-
     const selected = shop.items.find(
         item => item.cardId === selectedId
     );
@@ -108,7 +96,7 @@ function createComponents(shop, selectedId) {
         .setDisabled(!selected || selected.stock <= 0);
 
     return [
-        menuRow,
+        new ActionRowBuilder().addComponents(menu),
         new ActionRowBuilder().addComponents(buyButton)
     ];
 }
@@ -161,7 +149,6 @@ module.exports = {
 
             if (i.customId === 'dailyshop_select') {
                 selectedId = i.values[0];
-
                 return i.update(getPayload());
             }
 
@@ -185,7 +172,18 @@ module.exports = {
             await i.deferUpdate();
 
             try {
-                const result = dailyshop.purchase(
+                const card = cards.getCardById(selectedId);
+
+                if (!card) {
+                    processing = false;
+
+                    return message.edit({
+                        content: '❌ That card no longer exists.',
+                        ...getPayload()
+                    });
+                }
+
+                const result = dailyshop.purchaseCard(
                     i.user.id,
                     selectedId
                 );
@@ -193,17 +191,16 @@ module.exports = {
                 if (!result.success) {
                     processing = false;
 
-                    let messageText = '❌ The purchase could not be completed.';
+                    let messageText =
+                        '❌ The purchase could not be completed.';
 
                     if (result.reason === 'funds') {
                         messageText =
                             `❌ You don't have enough MossCoins. Your balance is **${(result.balance || 0).toLocaleString()}**.`;
-                    } else if (result.reason === 'soldout') {
+                    } else if (result.reason === 'sold_out') {
                         messageText = '❌ That card has sold out!';
-                    } else if (result.reason === 'unavailable') {
+                    } else if (result.reason === 'not_found') {
                         messageText = '❌ That card is not in the shop.';
-                    } else if (result.reason === 'missing') {
-                        messageText = '❌ That card no longer exists.';
                     }
 
                     shop = dailyshop.getShop();
@@ -218,13 +215,14 @@ module.exports = {
 
                 await message.edit({
                     content:
-                        `✅ You bought **${result.card.displayName || result.card.name}** for **${result.card ? result.card.name && result.balance !== undefined ? '' : '' : ''}${result.card ? '' : ''}**!\n` +
+                        `✅ You bought **${card.displayName || card.name}** for **${result.price.toLocaleString()} MossCoins**!\n` +
                         `🪙 Your remaining balance: **${result.balance.toLocaleString()} MossCoins**\n` +
-                        `📦 Shop stock remaining: **${result.remaining}**`,
+                        `📦 Shop stock remaining: **${result.remainingStock}**`,
                     ...getPayload()
                 });
 
                 processing = false;
+
             } catch (error) {
                 console.error('Daily Shop purchase error:', error);
                 processing = false;
