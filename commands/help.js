@@ -37,12 +37,21 @@ module.exports = {
             })
 
             .addFields({
+                name: '🛍️ DAILY SHOP',
+                value:
+                    '`/dailyshop` — Browse and buy the six cards available each day.\n' +
+                    '• Each card has a limited amount of stock.\n' +
+                    '• Prices are 20% higher than their current market value.\n' +
+                    '• The shop refreshes every day at midnight UTC+0.'
+            })
+
+            .addFields({
                 name: '📈 CARD MARKET',
                 value:
                     '`/cardshop` — Browse and buy individual cards.\n' +
                     '`/stocks` — Check card values and global ownership.\n\n' +
                     '**Market information:**\n' +
-                    '• Card values change depending on how many copies exist.\n' +
+                    '• Card values are determined by rarity and global ownership.\n' +
                     '• Lower supply generally means higher market value.\n' +
                     '• Higher supply generally means lower market value.\n' +
                     '• Selling a card pays 80% of its current market value.'
@@ -76,7 +85,7 @@ module.exports = {
             .addFields({
                 name: '🔒 ADMIN COMMANDS',
                 value:
-                    '`/admin` — Manage cards, packs, odds and shop settings.\n' +
+                    '`/admin` — Manage cards, packs, odds, Card Shop listings, Daily Shop settings and announcements.\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
                     '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
@@ -90,7 +99,8 @@ module.exports = {
                     '• Card categories include Normal, Mains, Lethals and Special.\n' +
                     '• Rare is a pack type, not a card category.\n' +
                     '• Special Shop packs are managed by administrators.\n' +
-                    '• Card Shop listings and base prices are managed by administrators.'
+                    '• Card Shop listings and base prices are managed by administrators.\n' +
+                    '• Daily Shop stock is limited and refreshes at midnight UTC+0.'
             })
 
             .setFooter({
