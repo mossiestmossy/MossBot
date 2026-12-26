@@ -70,12 +70,12 @@ async function registerCommands() {
   console.log('Global slash commands registered!');
 }
 
-// Get the date MossBot last announced
-function getLastAnnouncementDate() {
+// Get announcement dates for each server
+function getAnnouncementDates() {
   fs.mkdirSync(dataFolder, { recursive: true });
 
   if (!fs.existsSync(announcementDateFile)) {
-    return null;
+    return {};
   }
 
   try {
@@ -83,22 +83,26 @@ function getLastAnnouncementDate() {
       fs.readFileSync(announcementDateFile, 'utf8')
     );
 
-    return data.announcedDate || null;
+    return data.announcedDates || {};
   } catch {
     console.error('Daily Shop announcement tracking file is invalid.');
-    return null;
+    return {};
   }
 }
 
-// Save the date after an announcement succeeds
-function saveAnnouncementDate(date) {
+// Save announcement date for one server
+function saveAnnouncementDate(guildId, date) {
   fs.mkdirSync(dataFolder, { recursive: true });
+
+  const dates = getAnnouncementDates();
+
+  dates[guildId] = date;
 
   const temporaryFile = `${announcementDateFile}.tmp`;
 
   fs.writeFileSync(
     temporaryFile,
-    JSON.stringify({ announcedDate: date }, null, 2)
+    JSON.stringify({ announcedDates: dates }, null, 2)
   );
 
   fs.renameSync(temporaryFile, announcementDateFile);
@@ -118,12 +122,17 @@ async function announceDailyShop() {
       return;
     }
 
-    if (getLastAnnouncementDate() === shop.date) {
+    const config = announcements.readConfig();
+    const guilds = Object.keys(config.guilds || {});
+
+    if (guilds.length === 0) {
+      console.log('No servers have an announcement channel configured.');
       return;
     }
 
     const lines = shop.items.map((item, index) => {
       const card = cards.getCardById(item.cardId);
+
       const name = card
         ? (card.displayName || card.name)
         : item.cardId;
@@ -141,15 +150,37 @@ async function announceDailyShop() {
       ...lines
     ].join('\n\n');
 
-    await announcements.sendAnnouncement(
-      client,
-      '🌿 Daily Shop is Here!',
-      message
-    );
+    for (const guildId of guilds) {
+      const channelId = announcements.getChannel(guildId);
 
-    saveAnnouncementDate(shop.date);
+      if (!channelId) continue;
 
-    console.log(`Daily Shop announcement sent for ${shop.date}!`);
+      const dates = getAnnouncementDates();
+
+      if (dates[guildId] === shop.date) {
+        continue;
+      }
+
+      try {
+        await announcements.sendAnnouncement(
+          client,
+          guildId,
+          '🌿 Daily Shop is Here!',
+          message
+        );
+
+        saveAnnouncementDate(guildId, shop.date);
+
+        console.log(
+          `Daily Shop announcement sent to server ${guildId} for ${shop.date}!`
+        );
+      } catch (error) {
+        console.error(
+          `Daily Shop announcement failed for server ${guildId}:`,
+          error.message
+        );
+      }
+    }
 
   } catch (error) {
     console.error('Daily Shop announcement failed:', error.message);

@@ -68,7 +68,7 @@ function dashboard() {
     };
 }
 
-function section(sectionName, page = 0) {
+function section(sectionName, page = 0, guildId = null) {
     const descriptions = {
         economy: 'Manage player balances and collections.\n\nChoose an operation below.',
         cards: 'Manage the card database.\n\nCreate, edit and delete collectible cards.',
@@ -76,7 +76,7 @@ function section(sectionName, page = 0) {
         odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
         specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.',
         cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
-        announcements: 'Manage MossBot announcements.\n\nChoose where announcements are sent, send custom announcements, or send a normal message as MossBot in any channel.',
+        announcements: 'Manage announcements for this Discord server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
         dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.'
     };
 
@@ -265,16 +265,18 @@ function section(sectionName, page = 0) {
         }
     }
 
-    // ANNOUNCEMENTS
+    // ANNOUNCEMENTS — SERVER-SPECIFIC
     if (sectionName === 'announcements') {
         try {
-            const config = announcements.readConfig();
+            const channelId = guildId
+                ? announcements.getChannel(guildId)
+                : null;
 
             embed.addFields({
-                name: 'Announcement Channel',
-                value: config.channelId
-                    ? `<#${config.channelId}> (\`${config.channelId}\`)`
-                    : '⚠️ No announcement channel configured.'
+                name: 'Announcement Channel for This Server',
+                value: channelId
+                    ? `<#${channelId}> (\`${channelId}\`)`
+                    : '⚠️ No announcement channel configured for this server.'
             });
 
             components = [
@@ -771,11 +773,16 @@ async function handleModal(interaction) {
                 result = 'Card removed from the Card Shop.';
                 break;
 
-            // ANNOUNCEMENTS
+            // ANNOUNCEMENTS — SERVER-SPECIFIC
             case 'setannouncementchannel': {
                 const channelId = getText(interaction, 'channelId');
-                announcements.setChannel(channelId);
-                result = `Announcement channel set to <#${channelId}>.`;
+
+                announcements.setChannel(
+                    interaction.guildId,
+                    channelId
+                );
+
+                result = `Announcement channel for this server set to <#${channelId}>.`;
                 break;
             }
 
@@ -789,11 +796,12 @@ async function handleModal(interaction) {
 
                 await announcements.sendAnnouncement(
                     interaction.client,
+                    interaction.guildId,
                     title,
                     message
                 );
 
-                result = 'Your announcement has been sent!';
+                result = 'Your announcement has been sent to this server!';
                 break;
             }
 
@@ -903,7 +911,9 @@ module.exports = {
                     currentSection = i.customId.replace('admin_section_', '');
                     currentPage = 0;
 
-                    return i.editReply(section(currentSection, currentPage));
+                    return i.editReply(
+                        section(currentSection, currentPage, i.guildId)
+                    );
                 }
 
                 // Previous page
@@ -915,7 +925,9 @@ module.exports = {
 
                     currentPage = Math.max(0, currentPage - 1);
 
-                    return i.editReply(section(currentSection, currentPage));
+                    return i.editReply(
+                        section(currentSection, currentPage, i.guildId)
+                    );
                 }
 
                 // Next page
@@ -936,10 +948,12 @@ module.exports = {
 
                     currentPage = Math.min(totalPages - 1, currentPage + 1);
 
-                    return i.editReply(section(currentSection, currentPage));
+                    return i.editReply(
+                        section(currentSection, currentPage, i.guildId)
+                    );
                 }
 
-                // Send the current Daily Shop announcement
+                // Send the current Daily Shop announcement to this server
                 if (i.customId === 'admin_action_announcedailyshop') {
                     await i.deferReply({ ephemeral: true });
 
@@ -947,11 +961,12 @@ module.exports = {
 
                     await announcements.sendAnnouncement(
                         i.client,
+                        i.guildId,
                         announcement.title,
                         announcement.message
                     );
 
-                    return i.editReply('✅ Daily Shop announcement sent!');
+                    return i.editReply('✅ Daily Shop announcement sent to this server!');
                 }
 
                 // Refresh today's Daily Shop
@@ -960,7 +975,9 @@ module.exports = {
 
                     dailyshop.refreshShop();
 
-                    return i.editReply(section('dailyshop', 0));
+                    return i.editReply(
+                        section('dailyshop', 0, i.guildId)
+                    );
                 }
 
                 // Open a modal
