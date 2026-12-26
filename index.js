@@ -16,6 +16,7 @@ const cards = require('./utils/cards');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
+const GUILD_ID = process.env.GUILD_ID;
 
 if (!TOKEN || !CLIENT_ID) {
   throw new Error('Missing Discord environment variables!');
@@ -30,6 +31,12 @@ const dataFolder = path.join(__dirname, 'data');
 const announcementDateFile = path.join(
   dataFolder,
   'dailyshop-announcements.json'
+);
+
+// Tracks whether old server-specific commands were cleared
+const guildCleanupFile = path.join(
+  dataFolder,
+  'guild-commands-cleared.json'
 );
 
 let announcementRunning = false;
@@ -68,6 +75,49 @@ async function registerCommands() {
   );
 
   console.log('Global slash commands registered!');
+}
+
+// Clear old server-specific commands once
+async function clearOldGuildCommands() {
+  if (!GUILD_ID) {
+    console.log('No GUILD_ID set. Skipping old command cleanup.');
+    return;
+  }
+
+  fs.mkdirSync(dataFolder, { recursive: true });
+
+  let clearedGuilds = {};
+
+  if (fs.existsSync(guildCleanupFile)) {
+    try {
+      clearedGuilds = JSON.parse(
+        fs.readFileSync(guildCleanupFile, 'utf8')
+      );
+    } catch {
+      console.error('Guild cleanup tracking file is invalid.');
+    }
+  }
+
+  if (clearedGuilds[GUILD_ID]) {
+    console.log('Old server-specific commands were already cleared.');
+    return;
+  }
+
+  const rest = new REST({ version: '10' }).setToken(TOKEN);
+
+  await rest.put(
+    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+    { body: [] }
+  );
+
+  clearedGuilds[GUILD_ID] = true;
+
+  fs.writeFileSync(
+    guildCleanupFile,
+    JSON.stringify(clearedGuilds, null, 2)
+  );
+
+  console.log('Old server-specific commands cleared!');
 }
 
 // Get announcement dates for each server
@@ -291,8 +341,9 @@ client.once(Events.ClientReady, async () => {
 
   try {
     await registerCommands();
+    await clearOldGuildCommands();
   } catch (error) {
-    console.error('Command registration failed:', error);
+    console.error('Command registration or cleanup failed:', error);
   }
 
   // Try the Daily Shop announcement immediately
