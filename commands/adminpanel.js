@@ -15,6 +15,7 @@ const admin = require('../utils/admin');
 const announcements = require('../utils/announcements');
 const dailyshop = require('../utils/dailyshop');
 const cards = require('../utils/cards');
+const weekly = require('../utils/weeklyrewards');
 
 const GREEN = 0x78A878;
 const PAGE_SIZE = 15;
@@ -62,7 +63,8 @@ function dashboard() {
             ),
             row(
                 button('admin_section_announcements', 'Announcements'),
-                button('admin_section_dailyshop', 'Daily Shop')
+                button('admin_section_dailyshop', 'Daily Shop'),
+                button('admin_section_weekly', 'Weekly Rewards')
             )
         ]
     };
@@ -77,7 +79,8 @@ function section(sectionName, page = 0, guildId = null) {
         specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.',
         cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
         announcements: 'Manage announcements for this Discord server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
-        dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.'
+        dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.',
+        weekly: 'Customise the reward available for each day of the week. Rewards can be MossCoins or a card.'
     };
 
     const titles = {
@@ -88,7 +91,8 @@ function section(sectionName, page = 0, guildId = null) {
         specialshop: '🛍️ Special Shop Manager',
         cardshop: '💳 Card Shop Manager',
         announcements: '📢 Announcements Manager',
-        dailyshop: '🌿 Daily Shop Manager'
+        dailyshop: '🌿 Daily Shop Manager',
+        weekly: '🎁 Weekly Rewards Manager'
     };
 
     const embed = new EmbedBuilder()
@@ -350,6 +354,29 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
+    // WEEKLY REWARDS
+    if (sectionName === 'weekly') {
+        try {
+            const schedule = weekly.getSchedule();
+
+            embed.addFields({
+                name: 'Current Weekly Schedule (UTC)',
+                value: schedule.days.map(day =>
+                    `**${day.name}:** ${weekly.getRewardText(day.reward)}`
+                ).join('\n')
+            });
+
+            components = [
+                row(button('admin_action_editweeklyreward', 'Edit Daily Reward', ButtonStyle.Success))
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
+    }
+
     // REGISTERED PACK LIST
     if (sectionName === 'packs' || sectionName === 'odds') {
         try {
@@ -545,6 +572,12 @@ function getModal(action) {
         sendbotmessage: () => makeModal('sendbotmessage', 'Send Message as MossBot', [
             short('channelId', 'Destination channel ID'),
             paragraph('message', 'Message MossBot should send')
+        ]),
+
+        editweeklyreward: () => makeModal('editweeklyreward', 'Edit Weekly Reward', [
+            short('day', 'Day (Sunday to Saturday)'),
+            short('type', 'Reward type: coins or card'),
+            short('value', 'Coin amount or exact card ID')
         ])
     };
 
@@ -783,6 +816,47 @@ async function handleModal(interaction) {
                 );
 
                 result = `Announcement channel for this server set to <#${channelId}>.`;
+                break;
+            }
+
+            // WEEKLY REWARDS
+            case 'editweeklyreward': {
+                const dayName = getText(interaction, 'day').toLowerCase();
+
+                const dayIndex = weekly.DAYS.findIndex(
+                    day => day.toLowerCase() === dayName
+                );
+
+                if (dayIndex === -1) {
+                    throw new Error('Enter a day from Sunday to Saturday.');
+                }
+
+                const type = getText(interaction, 'type').toLowerCase();
+                const value = getText(interaction, 'value');
+
+                if (type === 'coins') {
+                    const amount = Number(value);
+
+                    weekly.setReward(dayIndex, {
+                        type: 'coins',
+                        amount
+                    });
+
+                    result =
+                        `${weekly.DAYS[dayIndex]} reward set to ` +
+                        `${amount.toLocaleString()} MossCoins.`;
+                } else if (type === 'card') {
+                    weekly.setReward(dayIndex, {
+                        type: 'card',
+                        cardId: value
+                    });
+
+                    result =
+                        `${weekly.DAYS[dayIndex]} reward set to card ID ${value}.`;
+                } else {
+                    throw new Error('Reward type must be coins or card.');
+                }
+
                 break;
             }
 
