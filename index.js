@@ -16,9 +16,8 @@ const cards = require('./utils/cards');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
-const GUILD_ID = process.env.GUILD_ID;
 
-if (!TOKEN || !CLIENT_ID || !GUILD_ID) {
+if (!TOKEN || !CLIENT_ID) {
   throw new Error('Missing Discord environment variables!');
 }
 
@@ -56,7 +55,7 @@ for (const file of commandFiles) {
 
 console.log(`Loaded ${client.commands.size} commands!`);
 
-// Register slash commands
+// Register slash commands globally
 async function registerCommands() {
   const rest = new REST({ version: '10' }).setToken(TOKEN);
 
@@ -64,11 +63,11 @@ async function registerCommands() {
     .map(command => command.data.toJSON());
 
   await rest.put(
-    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+    Routes.applicationCommands(CLIENT_ID),
     { body: commandData }
   );
 
-  console.log('Slash commands registered!');
+  console.log('Global slash commands registered!');
 }
 
 // Get the date MossBot last announced
