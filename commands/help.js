@@ -22,7 +22,11 @@ module.exports = {
                 name: '🪙 ECONOMY',
                 value:
                     '`/daily` — Claim 200 MossCoins every day. Resets at midnight UTC+0.\n' +
-                    '`/balance` — Check your MossCoin balance.'
+                    '`/weekly` — View and claim your daily weekly-schedule reward.\n' +
+                    '`/balance` — Check your MossCoin balance.\n\n' +
+                    '• Weekly rewards can be MossCoins or cards.\n' +
+                    '• You can claim once per day across all servers.\n' +
+                    '• Missed days cannot be claimed later.'
             })
 
             .addFields({
@@ -85,7 +89,7 @@ module.exports = {
             .addFields({
                 name: '🔒 ADMIN COMMANDS',
                 value:
-                    '`/admin` — Manage cards, packs, odds, Card Shop listings, Daily Shop settings and announcements.\n' +
+                    '`/admin` — Manage cards, packs, odds, Card Shop listings, Daily Shop settings, announcements and Weekly Rewards.\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
                     '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
@@ -100,7 +104,8 @@ module.exports = {
                     '• Rare is a pack type, not a card category.\n' +
                     '• Special Shop packs are managed by administrators.\n' +
                     '• Card Shop listings and base prices are managed by administrators.\n' +
-                    '• Daily Shop stock is limited and refreshes at midnight UTC+0.'
+                    '• Daily Shop stock is limited and refreshes at midnight UTC+0.\n' +
+                    '• Weekly Rewards are shared across all servers.'
             })
 
             .setFooter({
