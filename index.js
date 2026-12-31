@@ -13,6 +13,7 @@ const path = require('node:path');
 const dailyshop = require('./utils/dailyshop');
 const announcements = require('./utils/announcements');
 const cards = require('./utils/cards');
+const weekly = require('./utils/weeklyrewards');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
@@ -26,14 +27,13 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// Daily Shop announcement tracking
 const dataFolder = path.join(__dirname, 'data');
+
 const announcementDateFile = path.join(
   dataFolder,
   'dailyshop-announcements.json'
 );
 
-// Tracks whether old server-specific commands were cleared
 const guildCleanupFile = path.join(
   dataFolder,
   'guild-commands-cleared.json'
@@ -41,10 +41,46 @@ const guildCleanupFile = path.join(
 
 let announcementRunning = false;
 
+// Toon facts and their source.
+// These facts are taken from the publicly accessible Dandy's World Wiki.
+const TOON_FACTS = [
+  {
+    toon: 'Boxten',
+    fact: 'Boxten gains 6% more Extraction Speed for every alive Toon in the round, up to a maximum of 48%.',
+    source: 'https://dandysworldwiki.org/wiki/abilities/'
+  },
+  {
+    toon: 'Rodger',
+    fact: 'Rodger gains twice the Research from Capsules and encountering Twisteds.',
+    source: 'https://dandysworldwiki.org/wiki/abilities/'
+  },
+  {
+    toon: 'Vee',
+    fact: 'Vee can see the two nearest uncompleted Machines thanks to her passive ability, Camera Hijack.',
+    source: 'https://dandysworldwiki.org/wiki/abilities/'
+  },
+  {
+    toon: 'Pebble',
+    fact: 'Pebble can sniff out nearby items, causing them to become highlighted.',
+    source: 'https://dandysworldwiki.org/wiki/abilities/'
+  },
+  {
+    toon: 'Finn',
+    fact: 'Finn receives a Movement Speed boost whenever a Machine is completed.',
+    source: 'https://dandysworldwiki.org/wiki/abilities/'
+  },
+  {
+    toon: 'Gigi',
+    fact: 'Gigi can grant herself a random item from any tier, including items from Dandy’s Shop.',
+    source: 'https://dandysworldwiki.org/wiki/abilities/'
+  }
+];
+
 // Load command files
 client.commands = new Map();
 
 const commandsPath = path.join(__dirname, 'commands');
+
 const commandFiles = fs.readdirSync(commandsPath)
   .filter(file => file.endsWith('.js'));
 
@@ -135,7 +171,7 @@ function getAnnouncementDates() {
 
     return data.announcedDates || {};
   } catch {
-    console.error('Daily Shop announcement tracking file is invalid.');
+    console.error('Daily announcement tracking file is invalid.');
     return {};
   }
 }
@@ -158,7 +194,94 @@ function saveAnnouncementDate(guildId, date) {
   fs.renameSync(temporaryFile, announcementDateFile);
 }
 
-// Build and send the Daily Shop announcement
+// Get the Unix timestamp for midnight UTC on the shop date
+function getMidnightTimestamp(dateString) {
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+
+  if (Number.isNaN(date.getTime())) {
+    const now = new Date();
+
+    return Math.floor(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    ) / 1000);
+  }
+
+  return Math.floor(date.getTime() / 1000);
+}
+
+// Choose one random Toon fact for today's announcement
+function getRandomToonFact() {
+  return TOON_FACTS[
+    Math.floor(Math.random() * TOON_FACTS.length)
+  ];
+}
+
+// Build the combined daily announcement
+function buildDailyAnnouncement() {
+  const shop = dailyshop.getShop();
+
+  if (!shop.items || shop.items.length === 0) {
+    throw new Error('Daily Shop has no cards to announce.');
+  }
+
+  const schedule = weekly.getSchedule();
+  const currentWeek = weekly.getCurrentWeek();
+
+  const todayReward = schedule.days[currentWeek.day];
+
+  if (!todayReward) {
+    throw new Error('Could not find today’s Weekly Reward.');
+  }
+
+  const fact = getRandomToonFact();
+
+  const shopLines = shop.items.map((item, index) => {
+    const card = cards.getCardById(item.cardId);
+
+    const name = card
+      ? (card.displayName || card.name)
+      : item.cardId;
+
+    return [
+      `**${index + 1}. ${name}**`,
+      `Price: **${item.price.toLocaleString('en-GB')} MossCoins**`,
+      `Stock: **${item.stock}/${item.initialStock}**`
+    ].join('\n');
+  });
+
+  const midnightTimestamp = getMidnightTimestamp(shop.date);
+
+  const message = [
+    '🌞 **A new day has arrived!**',
+    '',
+    'Remember to claim your daily reward using **/daily**!',
+    '',
+    '🎁 **Today’s Weekly Reward**',
+    `${todayReward.name}: **${weekly.getRewardText(todayReward.reward)}**`,
+    '',
+    '🌿 **Today’s Daily Shop**',
+    `The shop has refreshed for **${shop.date} (UTC)**!`,
+    '',
+    ...shopLines,
+    '',
+    '✨ **Daily Toon Fact**',
+    `**${fact.toon}:** ${fact.fact}`,
+    `[Fact source](${fact.source})`,
+    '',
+    '⏰ **Daily reset:** 00:00 UTC (<t:' +
+      midnightTimestamp +
+      ':t>)'
+  ];
+
+  return {
+    title: '🌿 MossBot Daily Update',
+    message: message.join('\n')
+  };
+}
+
+// Send the combined daily announcement to every configured server
 async function announceDailyShop() {
   if (announcementRunning) return;
 
@@ -180,60 +303,45 @@ async function announceDailyShop() {
       return;
     }
 
-    const lines = shop.items.map((item, index) => {
-      const card = cards.getCardById(item.cardId);
+    const dates = getAnnouncementDates();
 
-      const name = card
-        ? (card.displayName || card.name)
-        : item.cardId;
-
-      return [
-        `**${index + 1}. ${name}**`,
-        `Price: **${item.price.toLocaleString('en-GB')} coins**`,
-        `Stock: **${item.stock}/${item.initialStock}**`
-      ].join('\n');
-    });
-
-    const message = [
-      `The Daily Shop has refreshed for **${shop.date} (UTC)**!`,
-      '',
-      ...lines
-    ].join('\n\n');
-
-    for (const guildId of guilds) {
+    const guildsToAnnounce = guilds.filter(guildId => {
       const channelId = announcements.getChannel(guildId);
 
-      if (!channelId) continue;
+      return channelId && dates[guildId] !== shop.date;
+    });
 
-      const dates = getAnnouncementDates();
+    if (guildsToAnnounce.length === 0) {
+      return;
+    }
 
-      if (dates[guildId] === shop.date) {
-        continue;
-      }
+    // Build once so every server receives the same daily fact and reward.
+    const announcement = buildDailyAnnouncement();
 
+    for (const guildId of guildsToAnnounce) {
       try {
         await announcements.sendAnnouncement(
           client,
           guildId,
-          '🌿 Daily Shop is Here!',
-          message
+          announcement.title,
+          announcement.message
         );
 
         saveAnnouncementDate(guildId, shop.date);
 
         console.log(
-          `Daily Shop announcement sent to server ${guildId} for ${shop.date}!`
+          `Daily update sent to server ${guildId} for ${shop.date}!`
         );
       } catch (error) {
         console.error(
-          `Daily Shop announcement failed for server ${guildId}:`,
+          `Daily announcement failed for server ${guildId}:`,
           error.message
         );
       }
     }
 
   } catch (error) {
-    console.error('Daily Shop announcement failed:', error.message);
+    console.error('Daily announcement failed:', error.message);
   } finally {
     announcementRunning = false;
   }
@@ -242,7 +350,6 @@ async function announceDailyShop() {
 // Handle interactions
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    // Handle modal submissions
     if (interaction.isModalSubmit()) {
       // Money trading modal
       if (interaction.customId.startsWith('trade_money_modal_')) {
@@ -298,6 +405,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
     const command = client.commands.get(interaction.commandName);
+
     if (!command) return;
 
     await command.execute(interaction);
@@ -326,18 +434,17 @@ client.on(Events.InteractionCreate, async interaction => {
 client.once(Events.ClientReady, async () => {
   console.log(`MossBot is online as ${client.user.tag}!`);
 
-  // Set MossBot's Discord presence
   client.user.setPresence({
     activities: [
       {
-        name: "Shuffling cards | use /help",
+        name: 'Shuffling cards | use /help',
         type: 0
       }
     ],
     status: 'online'
   });
 
-  console.log('MossBot status set to Playing Dandy’s World!');
+  console.log('MossBot status set!');
 
   try {
     await registerCommands();
@@ -346,7 +453,7 @@ client.once(Events.ClientReady, async () => {
     console.error('Command registration or cleanup failed:', error);
   }
 
-  // Try the Daily Shop announcement immediately
+  // Try the daily update immediately
   await announceDailyShop();
 
   // Check every minute for a new UTC Daily Shop

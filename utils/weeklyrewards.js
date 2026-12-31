@@ -19,15 +19,21 @@ const DAYS = [
     'Saturday'
 ];
 
+const COIN_RANGES = {
+    0: { min: 50, max: 200 },
+    1: { min: 50, max: 200 },
+    2: { min: 50, max: 200 },
+    4: { min: 100, max: 300 },
+    5: { min: 100, max: 300 }
+};
+
+const CARD_CATEGORIES = {
+    3: ['normal', 'mains'],
+    6: ['mains', 'lethals']
+};
+
 function ensureFolder() {
     fs.mkdirSync(dataFolder, { recursive: true });
-}
-
-function defaultSchedule() {
-    return DAYS.map(() => ({
-        type: 'coins',
-        amount: 100
-    }));
 }
 
 function readJSON(file, fallback) {
@@ -54,25 +60,6 @@ function writeJSON(file, data) {
     fs.renameSync(temporary, file);
 }
 
-function getConfig() {
-    const config = readJSON(configFile, {
-        rewards: defaultSchedule()
-    });
-
-    if (!Array.isArray(config.rewards) || config.rewards.length !== 7) {
-        config.rewards = defaultSchedule();
-        writeJSON(configFile, config);
-    }
-
-    return config;
-}
-
-function getClaims() {
-    return readJSON(claimsFile, {
-        weeks: {}
-    });
-}
-
 function getCurrentWeek() {
     const now = new Date();
 
@@ -89,9 +76,139 @@ function getCurrentWeek() {
 
     return {
         day,
-        weekStart: sunday.toISOString().slice(0, 10),
-        date: today.toISOString().slice(0, 10)
+        date: today.toISOString().slice(0, 10),
+        weekStart: sunday.toISOString().slice(0, 10)
     };
+}
+
+function randomCoinAmount(dayIndex) {
+    const range = COIN_RANGES[dayIndex];
+
+    if (!range) {
+        throw new Error('This day does not have a coin reward.');
+    }
+
+    const steps = (range.max - range.min) / 10;
+
+    return range.min + Math.floor(Math.random() * (steps + 1)) * 10;
+}
+
+function getEligibleCards(dayIndex) {
+    const categories = CARD_CATEGORIES[dayIndex];
+
+    if (!categories) {
+        return [];
+    }
+
+    return cards.getAllCards().filter(card =>
+        categories.includes(String(card.category).toLowerCase()) &&
+        card.id
+    );
+}
+
+function randomCard(dayIndex, previousReward = null) {
+    let available = getEligibleCards(dayIndex);
+
+    if (available.length === 0) {
+        throw new Error(
+            `No eligible cards exist for ${DAYS[dayIndex]}.`
+        );
+    }
+
+    if (previousReward?.type === 'card') {
+        const differentCards = available.filter(
+            card => card.id !== previousReward.cardId
+        );
+
+        if (differentCards.length > 0) {
+            available = differentCards;
+        }
+    }
+
+    return {
+        type: 'card',
+        cardId: available[
+            Math.floor(Math.random() * available.length)
+        ].id
+    };
+}
+
+function generateReward(dayIndex, previousReward = null) {
+    if (CARD_CATEGORIES[dayIndex]) {
+        return randomCard(dayIndex, previousReward);
+    }
+
+    const amount = randomCoinAmount(dayIndex);
+
+    if (
+        previousReward?.type === 'coins' &&
+        previousReward.amount === amount
+    ) {
+        const range = COIN_RANGES[dayIndex];
+        const possibleAmounts = [];
+
+        for (
+            let value = range.min;
+            value <= range.max;
+            value += 10
+        ) {
+            if (value !== previousReward.amount) {
+                possibleAmounts.push(value);
+            }
+        }
+
+        if (possibleAmounts.length > 0) {
+            return {
+                type: 'coins',
+                amount: possibleAmounts[
+                    Math.floor(Math.random() * possibleAmounts.length)
+                ]
+            };
+        }
+    }
+
+    return {
+        type: 'coins',
+        amount
+    };
+}
+
+function generateSchedule(previousRewards = []) {
+    return DAYS.map((day, index) =>
+        generateReward(index, previousRewards[index] || null)
+    );
+}
+
+function getConfig() {
+    const config = readJSON(configFile, {
+        weekStart: null,
+        rewards: []
+    });
+
+    const current = getCurrentWeek();
+
+    if (
+        config.weekStart !== current.weekStart ||
+        !Array.isArray(config.rewards) ||
+        config.rewards.length !== 7
+    ) {
+        const previousRewards = Array.isArray(config.rewards)
+            ? config.rewards
+            : [];
+
+        config.rewards = generateSchedule(previousRewards);
+        config.weekStart = current.weekStart;
+
+        writeJSON(configFile, config);
+    }
+
+    return config;
+}
+
+function getClaims() {
+    return readJSON(claimsFile, {
+        weeks: {}
+    });
 }
 
 function getSchedule(userId = null) {
@@ -135,18 +252,43 @@ function setReward(dayIndex, reward) {
         throw new Error('Reward must be either coins or card.');
     }
 
+    if (COIN_RANGES[dayIndex] && reward.type !== 'coins') {
+        throw new Error(`${DAYS[dayIndex]} must have a MossCoin reward.`);
+    }
+
+    if (CARD_CATEGORIES[dayIndex] && reward.type !== 'card') {
+        throw new Error(`${DAYS[dayIndex]} must have a card reward.`);
+    }
+
     if (reward.type === 'coins') {
+        const range = COIN_RANGES[dayIndex];
+
         if (
+            !range ||
             !Number.isSafeInteger(reward.amount) ||
-            reward.amount < 1
+            reward.amount < range.min ||
+            reward.amount > range.max ||
+            reward.amount % 10 !== 0
         ) {
-            throw new Error('Coin rewards must be a positive whole number.');
+            throw new Error(
+                `${DAYS[dayIndex]} must be between ${range?.min || 0} and ${range?.max || 0} MossCoins, in steps of 10.`
+            );
         }
     }
 
     if (reward.type === 'card') {
-        if (!reward.cardId || !cards.getCardById(reward.cardId)) {
+        const card = cards.getCardById(reward.cardId);
+
+        if (!card) {
             throw new Error('That card does not exist.');
+        }
+
+        const allowed = CARD_CATEGORIES[dayIndex] || [];
+
+        if (!allowed.includes(String(card.category).toLowerCase())) {
+            throw new Error(
+                `${DAYS[dayIndex]} only allows ${allowed.join(' or ')} cards.`
+            );
         }
     }
 
@@ -168,6 +310,10 @@ function setReward(dayIndex, reward) {
 }
 
 function getRewardText(reward) {
+    if (!reward) {
+        return 'No reward configured';
+    }
+
     if (reward.type === 'coins') {
         return `${reward.amount.toLocaleString('en-GB')} MossCoins`;
     }
@@ -240,6 +386,8 @@ function claimReward(userId) {
 
 module.exports = {
     DAYS,
+    COIN_RANGES,
+    CARD_CATEGORIES,
     getSchedule,
     getCurrentWeek,
     getRewardText,

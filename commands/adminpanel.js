@@ -76,9 +76,9 @@ function section(sectionName, page = 0, guildId = null) {
         cards: 'Manage the card database.\n\nCreate, edit and delete collectible cards.',
         packs: 'Manage all standard and special packs.\n\nCreate packs, edit prices and quantities, and control availability.',
         odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
-        specialshop: 'Manage the Special Shop.\n\nAdd existing packs, set their Special Shop prices, remove packs and control shop availability.',
+        specialshop: 'Manage the Special Shop.\n\nAdding a new pack automatically announces it across all configured servers. Editing existing prices or odds does not trigger a new-pack announcement.',
         cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
-        announcements: 'Manage announcements for this Discord server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
+        announcements: 'Manage announcements for this Discord server or send one global announcement to every configured server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
         dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.',
         weekly: 'Customise the reward available for each day of the week. Rewards can be MossCoins or a card.'
     };
@@ -102,7 +102,6 @@ function section(sectionName, page = 0, guildId = null) {
 
     let components = [];
 
-    // ECONOMY
     if (sectionName === 'economy') {
         components = [
             row(
@@ -117,7 +116,6 @@ function section(sectionName, page = 0, guildId = null) {
         ];
     }
 
-    // CARDS
     if (sectionName === 'cards') {
         const allCards = admin.getAllCards();
         const totalPages = Math.max(1, Math.ceil(allCards.length / PAGE_SIZE));
@@ -158,7 +156,6 @@ function section(sectionName, page = 0, guildId = null) {
         ];
     }
 
-    // PACKS
     if (sectionName === 'packs') {
         components = [
             row(
@@ -171,14 +168,12 @@ function section(sectionName, page = 0, guildId = null) {
         ];
     }
 
-    // ODDS
     if (sectionName === 'odds') {
         components = [
             row(button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary))
         ];
     }
 
-    // SPECIAL SHOP
     if (sectionName === 'specialshop') {
         components = [
             row(button('admin_action_toggle_shop', 'Enable / Disable Shop')),
@@ -190,7 +185,6 @@ function section(sectionName, page = 0, guildId = null) {
         ];
     }
 
-    // CARD SHOP
     if (sectionName === 'cardshop') {
         try {
             const shop = admin.getCardShop();
@@ -269,7 +263,7 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    // ANNOUNCEMENTS — SERVER-SPECIFIC
+    // ANNOUNCEMENTS
     if (sectionName === 'announcements') {
         try {
             const channelId = guildId
@@ -291,6 +285,9 @@ function section(sectionName, page = 0, guildId = null) {
                     button('admin_action_sendannouncement', 'Send Custom Announcement', ButtonStyle.Success)
                 ),
                 row(
+                    button('admin_action_sendglobalannouncement', 'Send Global Announcement', ButtonStyle.Success)
+                ),
+                row(
                     button('admin_action_sendbotmessage', 'Send Message as MossBot', ButtonStyle.Primary)
                 )
             ];
@@ -302,7 +299,6 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    // DAILY SHOP
     if (sectionName === 'dailyshop') {
         try {
             const shop = dailyshop.getShop();
@@ -354,7 +350,6 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    // WEEKLY REWARDS
     if (sectionName === 'weekly') {
         try {
             const schedule = weekly.getSchedule();
@@ -377,7 +372,6 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    // REGISTERED PACK LIST
     if (sectionName === 'packs' || sectionName === 'odds') {
         try {
             const packs = admin.getPacks().packs;
@@ -400,7 +394,6 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    // SPECIAL SHOP PACK LIST
     if (sectionName === 'specialshop') {
         try {
             const shop = admin.getSpecialShop();
@@ -569,6 +562,11 @@ function getModal(action) {
             paragraph('message', 'Announcement message')
         ]),
 
+        sendglobalannouncement: () => makeModal('sendglobalannouncement', 'Send Global Announcement', [
+            short('title', 'Announcement title'),
+            paragraph('message', 'Message to send to every configured server')
+        ]),
+
         sendbotmessage: () => makeModal('sendbotmessage', 'Send Message as MossBot', [
             short('channelId', 'Destination channel ID'),
             paragraph('message', 'Message MossBot should send')
@@ -629,6 +627,38 @@ function buildDailyShopAnnouncement() {
             `The Daily Shop has refreshed for **${shop.date} (UTC)**!\n\n` +
             lines.join('\n\n')
     };
+}
+
+function buildPackOddsText(pack) {
+    if (!Array.isArray(pack.odds) || pack.odds.length === 0) {
+        return 'Odds have not been configured.';
+    }
+
+    return pack.odds.map(entry => {
+        let name = entry.category
+            ? `${entry.category} cards`
+            : entry.cardId;
+
+        if (entry.cardId) {
+            const card = cards.getCardById(entry.cardId);
+            if (card) name = card.displayName || card.name;
+        }
+
+        return `• **${name}** — ${entry.chance}%`;
+    }).join('\n');
+}
+
+function summarizeGlobalResults(results) {
+    const sent = results.filter(item => item.success).length;
+    const failed = results.length - sent;
+
+    if (results.length === 0) {
+        return 'No announcement channels are configured yet.';
+    }
+
+    return failed === 0
+        ? `Sent successfully to all ${sent} configured server(s)!`
+        : `Sent to ${sent} server(s). Failed for ${failed} server(s). Check the bot logs for details.`;
 }
 
 async function handleModal(interaction) {
@@ -744,12 +774,37 @@ async function handleModal(interaction) {
                 break;
             }
 
-            case 'addshoppack':
-                admin.addSpecialShopPack(
-                    getText(interaction, 'packId'),
-                    getNumber(interaction, 'price')
+            case 'addshoppack': {
+                const packId = getText(interaction, 'packId');
+                const price = getNumber(interaction, 'price');
+
+                // This only runs when the pack is successfully added for the first time.
+                admin.addSpecialShopPack(packId, price);
+
+                const pack = admin.getPacks().packs[packId];
+
+                if (!pack) {
+                    throw new Error('The pack was added, but its details could not be loaded for the announcement.');
+                }
+
+                const message =
+                    `A new pack has arrived in the Special Shop!\n\n` +
+                    `**Pack:** ${pack.name}\n` +
+                    `**Price:** ${price.toLocaleString()} MossCoins\n` +
+                    `**Cards per opening:** ${pack.amount}\n\n` +
+                    `**Odds:**\n${buildPackOddsText(pack)}`;
+
+                const results = await announcements.sendToAllServers(
+                    interaction.client,
+                    '🌟 NEW SPECIAL SHOP PACK!',
+                    message
                 );
+
+                result =
+                    `Added **${pack.name}** to the Special Shop.\n` +
+                    `Global announcement: ${summarizeGlobalResults(results)}`;
                 break;
+            }
 
             case 'removeshoppack':
                 admin.removeSpecialShopPack(getText(interaction, 'packId'));
@@ -762,7 +817,6 @@ async function handleModal(interaction) {
                 );
                 break;
 
-            // CARD SHOP
             case 'toggle_cardshop': {
                 const value = getText(interaction, 'enabled').toLowerCase();
 
@@ -806,7 +860,6 @@ async function handleModal(interaction) {
                 result = 'Card removed from the Card Shop.';
                 break;
 
-            // ANNOUNCEMENTS — SERVER-SPECIFIC
             case 'setannouncementchannel': {
                 const channelId = getText(interaction, 'channelId');
 
@@ -819,7 +872,6 @@ async function handleModal(interaction) {
                 break;
             }
 
-            // WEEKLY REWARDS
             case 'editweeklyreward': {
                 const dayName = getText(interaction, 'day').toLowerCase();
 
@@ -879,7 +931,24 @@ async function handleModal(interaction) {
                 break;
             }
 
-            // SEND A NORMAL MESSAGE AS MOSSBOT
+            case 'sendglobalannouncement': {
+                const title = getText(interaction, 'title');
+                const message = getText(interaction, 'message');
+
+                if (!title || !message) {
+                    throw new Error('Please provide both a title and a message.');
+                }
+
+                const results = await announcements.sendToAllServers(
+                    interaction.client,
+                    title,
+                    message
+                );
+
+                result = summarizeGlobalResults(results);
+                break;
+            }
+
             case 'sendbotmessage': {
                 const channelId = getText(interaction, 'channelId');
                 const message = getText(interaction, 'message');
@@ -968,7 +1037,6 @@ module.exports = {
                     });
                 }
 
-                // Back to dashboard
                 if (i.customId === 'admin_back') {
                     await i.deferUpdate();
 
@@ -978,7 +1046,6 @@ module.exports = {
                     return i.editReply(dashboard());
                 }
 
-                // Open a section
                 if (i.customId.startsWith('admin_section_')) {
                     await i.deferUpdate();
 
@@ -990,7 +1057,6 @@ module.exports = {
                     );
                 }
 
-                // Previous page
                 if (
                     i.customId === 'admin_cards_previous' ||
                     i.customId === 'admin_cardshop_previous'
@@ -1004,7 +1070,6 @@ module.exports = {
                     );
                 }
 
-                // Next page
                 if (
                     i.customId === 'admin_cards_next' ||
                     i.customId === 'admin_cardshop_next'
@@ -1027,7 +1092,6 @@ module.exports = {
                     );
                 }
 
-                // Send the current Daily Shop announcement to this server
                 if (i.customId === 'admin_action_announcedailyshop') {
                     await i.deferReply({ ephemeral: true });
 
@@ -1043,7 +1107,6 @@ module.exports = {
                     return i.editReply('✅ Daily Shop announcement sent to this server!');
                 }
 
-                // Refresh today's Daily Shop
                 if (i.customId === 'admin_action_refreshdailyshop') {
                     await i.deferUpdate();
 
@@ -1054,7 +1117,6 @@ module.exports = {
                     );
                 }
 
-                // Open a modal
                 if (i.customId.startsWith('admin_action_')) {
                     const action = i.customId.replace('admin_action_', '');
                     const modal = getModal(action);

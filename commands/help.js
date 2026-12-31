@@ -1,4 +1,3 @@
-
 const {
     SlashCommandBuilder,
     EmbedBuilder
@@ -22,10 +21,15 @@ module.exports = {
                 name: '🪙 ECONOMY',
                 value:
                     '`/daily` — Claim 200 MossCoins every day. Resets at midnight UTC+0.\n' +
-                    '`/weekly` — View and claim your daily weekly-schedule reward.\n' +
+                    '`/weekly` — View and claim your scheduled weekly reward.\n' +
                     '`/balance` — Check your MossCoin balance.\n\n' +
                     '• Weekly rewards can be MossCoins or cards.\n' +
-                    '• You can claim once per day across all servers.\n' +
+                    '• Sunday, Monday and Tuesday: 50–200 MossCoins.\n' +
+                    '• Wednesday: Random Normal or Main card.\n' +
+                    '• Thursday and Friday: 100–300 MossCoins.\n' +
+                    '• Saturday: Random Main or Lethal card.\n' +
+                    '• Coin rewards always end in 0.\n' +
+                    '• A new random schedule is generated every Sunday.\n' +
                     '• Missed days cannot be claimed later.'
             })
 
@@ -44,9 +48,9 @@ module.exports = {
                 name: '🛍️ DAILY SHOP',
                 value:
                     '`/dailyshop` — Browse and buy the six cards available each day.\n' +
-                    '• Each card has a limited amount of stock.\n' +
-                    '• Prices are 20% higher than their current market value.\n' +
-                    '• The shop refreshes every day at midnight UTC+0.'
+                    '• Each card has limited stock.\n' +
+                    '• Prices are 20% higher than current market value.\n' +
+                    '• The shop refreshes at midnight UTC+0.'
             })
 
             .addFields({
@@ -78,6 +82,14 @@ module.exports = {
             })
 
             .addFields({
+                name: '📢 ANNOUNCEMENTS',
+                value:
+                    '• Every day at midnight UTC+0, MossBot announces the Daily Shop, today’s Weekly Reward, a `/daily` reminder and a random Toon fact with a source.\n' +
+                    '• Newly added Special Shop packs are automatically announced, including their price, cards per pack and individual card odds.\n' +
+                    '• Global announcements can be sent by administrators to every server with a configured announcement channel.'
+            })
+
+            .addFields({
                 name: '💬 FUN COMMANDS',
                 value:
                     '`/mossysays` — Make Mossy say something.\n' +
@@ -87,9 +99,15 @@ module.exports = {
             })
 
             .addFields({
-                name: '🔒 ADMIN COMMANDS',
+                name: '🔒 ADMIN FEATURES',
                 value:
-                    '`/admin` — Manage cards, packs, odds, Card Shop listings, Daily Shop settings, announcements and Weekly Rewards.\n' +
+                    '`/admin` — Open the administration panel.\n' +
+                    '• Manage cards, packs and pack odds.\n' +
+                    '• Manage Card Shop and Daily Shop settings.\n' +
+                    '• Configure announcement channels.\n' +
+                    '• Send global announcements.\n' +
+                    '• Edit Weekly Rewards.\n' +
+                    '• Manage Special Shop packs.\n\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
                     '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
@@ -104,7 +122,7 @@ module.exports = {
                     '• Rare is a pack type, not a card category.\n' +
                     '• Special Shop packs are managed by administrators.\n' +
                     '• Card Shop listings and base prices are managed by administrators.\n' +
-                    '• Daily Shop stock is limited and refreshes at midnight UTC+0.\n' +
+                    '• Daily Shop stock refreshes at midnight UTC+0.\n' +
                     '• Weekly Rewards are shared across all servers.'
             })
 
