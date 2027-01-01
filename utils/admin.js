@@ -1,3 +1,4 @@
+
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -28,7 +29,6 @@ function readJSON(file, fallback) {
 
 function writeJSON(file, data) {
     const temporary = `${file}.tmp`;
-
     fs.writeFileSync(temporary, JSON.stringify(data, null, 2));
     fs.renameSync(temporary, file);
 }
@@ -75,7 +75,15 @@ const defaultPacks = {
 };
 
 function getPacks() {
-    return readJSON(packsFile, defaultPacks);
+    const saved = readJSON(packsFile, defaultPacks);
+
+    return {
+        ...saved,
+        packs: {
+            ...defaultPacks.packs,
+            ...(saved.packs || {})
+        }
+    };
 }
 
 function savePacks(data) {
@@ -278,7 +286,6 @@ function deleteCard(cardId) {
 
     savePacks(packs);
 
-    // Remove the card from the Card Shop if it is listed.
     try {
         market.removeListing(cardId);
     } catch {
