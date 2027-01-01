@@ -179,6 +179,27 @@
           ]
         }
       ]
+    },
+    {
+      "version": "V1.5.1",
+      "title": "Card Binder",
+      "summary": "Cardopedia is replaced with a visual collectible binder, giving players a new way to browse their card collection.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced /binder.",
+            "Replaced Cardopedia with a visual card binder.",
+            "Organised cards into Normal, Mains, Lethals and Special sections.",
+            "Added category-themed page backgrounds.",
+            "Added two-page spreads with 24 card slots.",
+            "Owned cards display their card artwork.",
+            "Unowned cards display unowned.png.",
+            "Added section selection buttons and page navigation.",
+            "Card positions remain fixed, even when cards are unowned."
+          ]
+        }
+      ]
     }
   ]
 }
