@@ -70,8 +70,7 @@ module.exports = {
                 .addOptions(
                     availableItems.map(item => ({
                         label: item.pack.name.slice(0, 100),
-                        description:
-                            `${item.price.toLocaleString()} MossCoins`,
+                        description: `${item.price.toLocaleString()} MossCoins`,
                         value: item.packId
                     }))
                 );
@@ -101,7 +100,6 @@ module.exports = {
 
             let selectedPackId = null;
             let purchaseInProgress = false;
-            let purchased = false;
 
             const collector = message.createMessageComponentCollector({
                 time: 120000,
@@ -112,13 +110,6 @@ module.exports = {
                 if (purchaseInProgress) {
                     return i.reply({
                         content: 'Your purchase is already processing!',
-                        ephemeral: true
-                    });
-                }
-
-                if (purchased) {
-                    return i.reply({
-                        content: 'You have already purchased from this shop session!',
                         ephemeral: true
                     });
                 }
@@ -180,8 +171,11 @@ module.exports = {
                     const pack = currentPacks.packs[selectedPackId];
 
                     if (!item || !pack || !pack.enabled) {
+                        selectedPackId = null;
+
                         return message.edit({
-                            content: 'That pack is no longer available!',
+                            content:
+                                'That pack is no longer available. Please select another!',
                             components: [selectRow, buttonRow]
                         });
                     }
@@ -207,16 +201,18 @@ module.exports = {
                         });
                     }
 
-                    purchased = true;
-                    collector.stop();
+                    const purchasedName = pack.name;
+
+                    // Reset selection so another pack can be purchased.
+                    selectedPackId = null;
 
                     await message.edit({
                         content:
                             `🎉 **Purchase successful!**\n\n` +
-                            `You bought **${pack.name}** for **${item.price.toLocaleString()} MossCoins**.\n\n` +
-                            '📦 Your pack has been added **unopened** to `/inventory`!\n' +
-                            'Open your inventory whenever you are ready to reveal your cards.',
-                        components: []
+                            `You bought **${purchasedName}** for **${item.price.toLocaleString()} MossCoins**.\n\n` +
+                            '📦 Your pack has been added **unopened** to `/inventory`!\n\n' +
+                            'You can select another pack below to buy again.',
+                        components: [selectRow, buttonRow]
                     });
 
                 } catch (error) {
@@ -234,12 +230,10 @@ module.exports = {
             });
 
             collector.on('end', async () => {
-                if (!purchased) {
-                    await message.edit({
-                        content: '⏳ The Special Shop session has expired.',
-                        components: []
-                    }).catch(() => {});
-                }
+                await message.edit({
+                    content: '⏳ The Special Shop session has expired.',
+                    components: []
+                }).catch(() => {});
             });
 
         } catch (error) {
