@@ -19,9 +19,16 @@ module.exports = {
 
     async execute(interaction) {
         const packData = admin.getPacks();
+        const specialShop = admin.getSpecialShop();
+
+        // Packs listed in the Special Shop cannot appear here.
+        const specialShopPackIds = new Set(
+            (specialShop.items || []).map(item => item.packId)
+        );
 
         const availablePacks = Object.entries(packData.packs || {})
             .filter(([id, pack]) =>
+                !specialShopPackIds.has(id) &&
                 pack.enabled === true &&
                 Array.isArray(pack.odds) &&
                 pack.odds.length > 0 &&
@@ -141,10 +148,18 @@ module.exports = {
 
             try {
                 const currentData = admin.getPacks();
+                const currentSpecialShop = admin.getSpecialShop();
+
                 const currentPack = currentData.packs?.[selectedPackId];
+
+                const isSpecialShopPack =
+                    (currentSpecialShop.items || []).some(
+                        item => item.packId === selectedPackId
+                    );
 
                 if (
                     !currentPack ||
+                    isSpecialShopPack ||
                     currentPack.enabled !== true ||
                     !Array.isArray(currentPack.odds) ||
                     currentPack.odds.length === 0
@@ -152,7 +167,7 @@ module.exports = {
                     collector.stop();
 
                     return message.edit({
-                        content: 'That pack is no longer available!',
+                        content: 'That pack is no longer available in this shop!',
                         components: []
                     });
                 }
@@ -185,18 +200,15 @@ module.exports = {
                     });
                 }
 
-                // Create a snapshot of the pack's current configuration.
                 const packInstance = packSystem.createPackInstance(
                     selectedPackId
                 );
 
-                // Store the unopened pack in the player's inventory.
                 packInventory.addPack(
                     interaction.user.id,
                     packInstance
                 );
 
-                // Charge the player.
                 economy.addCoins(
                     interaction.user.id,
                     -currentPack.price
