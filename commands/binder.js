@@ -1,7 +1,6 @@
 
 const {
     SlashCommandBuilder,
-    EmbedBuilder,
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle
@@ -18,12 +17,21 @@ const cardSystem = require('../utils/cards');
 const cardsFolder = path.join(__dirname, '..', 'cards');
 const unownedPath = path.join(cardsFolder, 'unowned.png');
 
-const WIDTH = 1800;
-const HEIGHT = 1350;
+// Larger image so Discord has more room to display the binder.
+const WIDTH = 2400;
+const HEIGHT = 1600;
 
 const CARDS_PER_PAGE = 12;
-const PAGES_PER_SPREAD = 2;
-const CARDS_PER_SPREAD = CARDS_PER_PAGE * PAGES_PER_SPREAD;
+const CARDS_PER_SPREAD = 24;
+
+const PAGE_WIDTH = 1155;
+const PAGE_HEIGHT = 1365;
+const PAGE_Y = 140;
+
+const PAGE_POSITIONS = [25, 1220];
+
+const CARD_WIDTH = 330;
+const CARD_HEIGHT = 290;
 
 const SECTION_INFO = {
     normal: {
@@ -98,25 +106,6 @@ async function getCachedImage(file) {
     }
 }
 
-function drawFallbackUnowned(ctx, x, y, width, height) {
-    ctx.save();
-
-    roundedRect(ctx, x, y, width, height, 10);
-    ctx.fillStyle = '#454545';
-    ctx.fill();
-
-    ctx.strokeStyle = '#777777';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    ctx.fillStyle = '#BBBBBB';
-    ctx.font = 'bold 23px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText('UNOWNED', x + width / 2, y + height / 2);
-
-    ctx.restore();
-}
-
 function drawImageContained(ctx, image, x, y, width, height) {
     const scale = Math.min(
         width / image.width,
@@ -126,128 +115,215 @@ function drawImageContained(ctx, image, x, y, width, height) {
     const drawWidth = image.width * scale;
     const drawHeight = image.height * scale;
 
-    const drawX = x + (width - drawWidth) / 2;
-    const drawY = y + (height - drawHeight) / 2;
-
     ctx.drawImage(
         image,
-        drawX,
-        drawY,
+        x + (width - drawWidth) / 2,
+        y + (height - drawHeight) / 2,
         drawWidth,
         drawHeight
     );
 }
 
-function drawEmptySlot(ctx, x, y, width, height, colour) {
+function drawFallback(ctx, x, y, width, height, label) {
     ctx.save();
 
     roundedRect(ctx, x, y, width, height, 12);
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillStyle = '#454545';
     ctx.fill();
 
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([10, 8]);
+    ctx.strokeStyle = '#777777';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#BBBBBB';
+    ctx.font = 'bold 25px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + width / 2, y + height / 2);
+
+    ctx.restore();
+}
+
+function drawPageBackground(ctx, pageX, category, section) {
+    ctx.save();
+
+    roundedRect(
+        ctx,
+        pageX,
+        PAGE_Y,
+        PAGE_WIDTH,
+        PAGE_HEIGHT,
+        24
+    );
+
+    ctx.clip();
+
+    if (category === 'mains') {
+        // Soft rainbow gradient for the Mains section.
+        const gradient = ctx.createLinearGradient(
+            pageX,
+            PAGE_Y,
+            pageX + PAGE_WIDTH,
+            PAGE_Y + PAGE_HEIGHT
+        );
+
+        gradient.addColorStop(0, '#FFD1DC');
+        gradient.addColorStop(0.18, '#FFE4B5');
+        gradient.addColorStop(0.36, '#FFF4B8');
+        gradient.addColorStop(0.54, '#CFF4D2');
+        gradient.addColorStop(0.72, '#CDEBFF');
+        gradient.addColorStop(0.88, '#DCD2FF');
+        gradient.addColorStop(1, '#F2D5F0');
+
+        ctx.fillStyle = gradient;
+    } else {
+        ctx.fillStyle = section.colour;
+    }
+
+    ctx.fillRect(
+        pageX,
+        PAGE_Y,
+        PAGE_WIDTH,
+        PAGE_HEIGHT
+    );
+
+    ctx.restore();
+
+    ctx.save();
+
+    roundedRect(
+        ctx,
+        pageX,
+        PAGE_Y,
+        PAGE_WIDTH,
+        PAGE_HEIGHT,
+        24
+    );
+
+    ctx.strokeStyle = section.dark;
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+async function drawCard(ctx, card, user, x, y, section) {
+    const owned = (user.cards[card.id] || 0) > 0;
+
+    ctx.save();
+
+    // Card holder.
+    roundedRect(
+        ctx,
+        x,
+        y,
+        CARD_WIDTH,
+        CARD_HEIGHT,
+        15
+    );
+
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fill();
+
+    ctx.strokeStyle = section.dark;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    const imageX = x + 10;
+    const imageY = y + 8;
+    const imageWidth = CARD_WIDTH - 20;
+    const imageHeight = 230;
+
+    let image = null;
+
+    if (owned) {
+        try {
+            image = await getCachedImage(
+                cardSystem.getCardImage(card)
+            );
+        } catch (error) {
+            console.error(
+                `Could not find artwork for ${card.displayName}:`,
+                error
+            );
+        }
+    } else {
+        image = await getCachedImage(unownedPath);
+    }
+
+    if (image) {
+        drawImageContained(
+            ctx,
+            image,
+            imageX,
+            imageY,
+            imageWidth,
+            imageHeight
+        );
+    } else {
+        drawFallback(
+            ctx,
+            imageX,
+            imageY,
+            imageWidth,
+            imageHeight,
+            owned ? 'NO ARTWORK' : 'UNOWNED'
+        );
+    }
+
+    // Card name.
+    ctx.fillStyle = '#252525';
+    ctx.font = 'bold 25px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillText(
+        card.displayName || card.name,
+        x + CARD_WIDTH / 2,
+        y + 270,
+        CARD_WIDTH - 20
+    );
+
+    ctx.restore();
+}
+
+function drawEmptySlot(ctx, x, y, section) {
+    ctx.save();
+
+    roundedRect(
+        ctx,
+        x,
+        y,
+        CARD_WIDTH,
+        CARD_HEIGHT,
+        15
+    );
+
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fill();
+
+    ctx.strokeStyle = section.dark;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 10]);
     ctx.stroke();
 
     ctx.setLineDash([]);
     ctx.restore();
 }
 
-async function drawCard(ctx, card, user, x, y, section) {
-    const width = 210;
-    const imageWidth = 190;
-    const imageHeight = 210;
+async function generateBinder(user, category, spread) {
+    const section = SECTION_INFO[category];
 
-    const amount = user.cards[card.id] || 0;
-    const owned = amount > 0;
-
-    const imageX = x + 10;
-    const imageY = y;
-
-    ctx.save();
-
-    // Card holder.
-    roundedRect(ctx, x, y - 5, width, 250, 12);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.fill();
-
-    ctx.strokeStyle = section.dark;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Card artwork.
-    if (owned) {
-        const imagePath = cardSystem.getCardImage(card);
-        const image = await getCachedImage(imagePath);
-
-        if (image) {
-            drawImageContained(
-                ctx,
-                image,
-                imageX,
-                imageY,
-                imageWidth,
-                imageHeight
-            );
-        } else {
-            drawFallbackUnowned(
-                ctx,
-                imageX,
-                imageY,
-                imageWidth,
-                imageHeight
-            );
-        }
-    } else {
-        const image = await getCachedImage(unownedPath);
-
-        if (image) {
-            drawImageContained(
-                ctx,
-                image,
-                imageX,
-                imageY,
-                imageWidth,
-                imageHeight
-            );
-        } else {
-            drawFallbackUnowned(
-                ctx,
-                imageX,
-                imageY,
-                imageWidth,
-                imageHeight
-            );
-        }
+    if (!section) {
+        throw new Error('Invalid binder section.');
     }
 
-    // Card name.
-    ctx.fillStyle = '#252525';
-    ctx.font = 'bold 18px Arial';
-    ctx.textAlign = 'center';
-
-    const name = card.displayName || card.name;
-
-    ctx.fillText(
-        name,
-        x + width / 2,
-        y + 235,
-        width - 12
-    );
-
-    ctx.restore();
-}
-
-async function generateBinder(user, category, spread) {
     const canvas = createCanvas(WIDTH, HEIGHT);
     const ctx = canvas.getContext('2d');
 
-    const section = SECTION_INFO[category];
-
     const allCards = cardSystem.getAllCards();
 
-    // Keep the database order so every card has a permanent position.
+    // Keep database order so card positions never move.
     const cards = allCards.filter(
         card => card.category === category
     );
@@ -261,8 +337,11 @@ async function generateBinder(user, category, spread) {
         Math.ceil(cards.length / CARDS_PER_PAGE)
     );
 
-    const totalSpreads = Math.ceil(
-        totalPages / PAGES_PER_SPREAD
+    const totalSpreads = Math.ceil(totalPages / 2);
+
+    spread = Math.max(
+        0,
+        Math.min(spread, totalSpreads - 1)
     );
 
     const spreadCards = cards.slice(
@@ -277,66 +356,54 @@ async function generateBinder(user, category, spread) {
     // Header.
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 48px Arial';
-    ctx.fillText('MOSSBOT CARD BINDER', WIDTH / 2, 65);
 
-    ctx.font = '24px Arial';
+    ctx.font = 'bold 58px Arial';
+    ctx.fillText(
+        'MOSSBOT CARD BINDER',
+        WIDTH / 2,
+        65
+    );
+
+    ctx.font = '30px Arial';
     ctx.fillText(
         `${section.name} • ${totalOwned}/${cards.length} collected`,
         WIDTH / 2,
-        108
+        112
     );
 
-    // The two pages.
-    const pageY = 150;
-    const pageHeight = 1140;
-    const pageWidth = 850;
-
-    const pagePositions = [35, 915];
-
+    // Draw both pages.
     for (let side = 0; side < 2; side++) {
-        const pageX = pagePositions[side];
+        const pageX = PAGE_POSITIONS[side];
 
-        // Page background.
-        roundedRect(
+        drawPageBackground(
             ctx,
             pageX,
-            pageY,
-            pageWidth,
-            pageHeight,
-            22
+            category,
+            section
         );
 
-        ctx.fillStyle = section.colour;
-        ctx.fill();
-
-        ctx.strokeStyle = section.dark;
-        ctx.lineWidth = 7;
-        ctx.stroke();
-
-        const physicalPage = spread * 2 + side + 1;
-
+        // Page number.
         ctx.fillStyle = '#292929';
-        ctx.font = 'bold 23px Arial';
+        ctx.font = 'bold 28px Arial';
         ctx.textAlign = 'center';
 
         ctx.fillText(
-            `PAGE ${physicalPage}`,
-            pageX + pageWidth / 2,
-            pageY + 42
+            `PAGE ${spread * 2 + side + 1}`,
+            pageX + PAGE_WIDTH / 2,
+            PAGE_Y + 48
         );
 
-        // Draw the 12 card positions on this page.
         const pageStart = side * CARDS_PER_PAGE;
 
+        // 4 rows × 3 columns.
         for (let index = 0; index < CARDS_PER_PAGE; index++) {
             const card = spreadCards[pageStart + index];
 
             const row = Math.floor(index / 3);
             const column = index % 3;
 
-            const cardX = pageX + 65 + column * 245;
-            const cardY = pageY + 100 + row * 265;
+            const cardX = pageX + 55 + column * 350;
+            const cardY = PAGE_Y + 85 + row * 315;
 
             if (card) {
                 await drawCard(
@@ -352,9 +419,7 @@ async function generateBinder(user, category, spread) {
                     ctx,
                     cardX,
                     cardY,
-                    210,
-                    250,
-                    section.dark
+                    section
                 );
             }
         }
@@ -362,32 +427,33 @@ async function generateBinder(user, category, spread) {
 
     // Binder spine.
     ctx.fillStyle = '#17271F';
-    ctx.fillRect(885, 145, 30, 1150);
+    ctx.fillRect(1180, 135, 40, 1375);
 
     ctx.fillStyle = '#A6B9AA';
 
-    for (let y = 210; y <= 1150; y += 100) {
+    for (let y = 210; y <= 1450; y += 110) {
         ctx.beginPath();
-        ctx.arc(900, y, 9, 0, Math.PI * 2);
+        ctx.arc(1200, y, 11, 0, Math.PI * 2);
         ctx.fill();
     }
 
-    // Bottom label.
+    // Footer.
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '20px Arial';
+    ctx.font = '26px Arial';
     ctx.textAlign = 'center';
 
     ctx.fillText(
         `Spread ${spread + 1}/${totalSpreads}`,
         WIDTH / 2,
-        1325
+        1565
     );
 
     return {
         buffer: await canvas.encode('png'),
         totalSpreads,
         totalOwned,
-        totalCards: cards.length
+        totalCards: cards.length,
+        spread
     };
 }
 
@@ -412,38 +478,34 @@ function buildComponents(category, spread, totalSpreads) {
     const sectionRow = new ActionRowBuilder();
 
     for (const [key, info] of Object.entries(SECTION_INFO)) {
-        const button = new ButtonBuilder()
-            .setCustomId(`binder_section_${key}`)
-            .setLabel(
-                key === 'normal' ? 'Normal' :
-                key === 'mains' ? 'Mains' :
-                key === 'lethals' ? 'Lethals' :
-                'Special'
-            )
-            .setEmoji(info.emoji)
-            .setStyle(info.button)
-            .setDisabled(category === key);
+        const label = {
+            normal: 'Normal',
+            mains: 'Mains',
+            lethals: 'Lethals',
+            special: 'Special'
+        }[key];
 
-        sectionRow.addComponents(button);
+        sectionRow.addComponents(
+            new ButtonBuilder()
+                .setCustomId(`binder_section_${key}`)
+                .setLabel(label)
+                .setEmoji(info.emoji)
+                .setStyle(info.button)
+                .setDisabled(category === key)
+        );
     }
 
     return [pageRow, sectionRow];
 }
 
-function buildEmbed(category, spread, result) {
+function buildContent(category, spread, result) {
     const section = SECTION_INFO[category];
 
-    return new EmbedBuilder()
-        .setColor(section.dark)
-        .setTitle(`📖 ${section.name}`)
-        .setDescription(
-            `**Collected:** ${result.totalOwned}/${result.totalCards}\n` +
-            `**Spread:** ${spread + 1}/${result.totalSpreads}`
-        )
-        .setImage('attachment://binder.png')
-        .setFooter({
-            text: 'MossBot Card Binder • Your collection, your album!'
-        });
+    return (
+        `📖 **${section.name}**\n` +
+        `Collected: **${result.totalOwned}/${result.totalCards}**` +
+        ` • Spread: **${spread + 1}/${result.totalSpreads}**`
+    );
 }
 
 module.exports = {
@@ -468,16 +530,14 @@ module.exports = {
                 spread
             );
 
+            spread = result.spread;
+
             const message = await interaction.editReply({
-                embeds: [
-                    buildEmbed(category, spread, result)
-                ],
-                files: [
-                    {
-                        attachment: result.buffer,
-                        name: 'binder.png'
-                    }
-                ],
+                content: buildContent(category, spread, result),
+                files: [{
+                    attachment: result.buffer,
+                    name: 'binder.png'
+                }],
                 components: buildComponents(
                     category,
                     spread,
@@ -493,21 +553,20 @@ module.exports = {
             collector.on('collect', async i => {
                 try {
                     if (i.customId === 'binder_previous') {
-                        spread = Math.max(0, spread - 1);
+                        spread--;
                     } else if (i.customId === 'binder_next') {
                         spread++;
-                    } else if (
-                        i.customId.startsWith('binder_section_')
-                    ) {
-                        category = i.customId.replace(
+                    } else if (i.customId.startsWith('binder_section_')) {
+                        const selected = i.customId.replace(
                             'binder_section_',
                             ''
                         );
 
-                        if (!SECTION_INFO[category]) {
+                        if (!SECTION_INFO[selected]) {
                             return i.deferUpdate();
                         }
 
+                        category = selected;
                         spread = 0;
                     } else {
                         return;
@@ -521,21 +580,18 @@ module.exports = {
                         spread
                     );
 
-                    spread = Math.min(
-                        spread,
-                        result.totalSpreads - 1
-                    );
+                    spread = result.spread;
 
                     await i.update({
-                        embeds: [
-                            buildEmbed(category, spread, result)
-                        ],
-                        files: [
-                            {
-                                attachment: result.buffer,
-                                name: 'binder.png'
-                            }
-                        ],
+                        content: buildContent(
+                            category,
+                            spread,
+                            result
+                        ),
+                        files: [{
+                            attachment: result.buffer,
+                            name: 'binder.png'
+                        }],
                         attachments: [],
                         components: buildComponents(
                             category,
