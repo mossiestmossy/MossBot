@@ -4,52 +4,11 @@ const {
     ActionRowBuilder,
     StringSelectMenuBuilder,
     ButtonBuilder,
-    ButtonStyle,
-    AttachmentBuilder
+    ButtonStyle
 } = require('discord.js');
 
 const economy = require('../utils/economy');
-const cards = require('../utils/cards');
 const admin = require('../utils/admin');
-
-function drawCard(pack) {
-    if (!Array.isArray(pack.odds) || pack.odds.length === 0) {
-        throw new Error('This pack has no card odds configured.');
-    }
-
-    const roll = Math.random() * 100;
-    let total = 0;
-
-    for (const entry of pack.odds) {
-        total += entry.chance;
-
-        if (roll < total) {
-            if (entry.cardId) {
-                const card = cards.getCardById(entry.cardId);
-
-                if (!card) {
-                    throw new Error(`Card not found: ${entry.cardId}`);
-                }
-
-                return card;
-            }
-
-            if (entry.category) {
-                const card = cards.getRandomCard(entry.category);
-
-                if (!card) {
-                    throw new Error(`No cards found in category: ${entry.category}`);
-                }
-
-                return card;
-            }
-
-            throw new Error('Invalid pack odds entry.');
-        }
-    }
-
-    throw new Error('Pack odds do not cover the full 100%.');
-}
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -57,308 +16,246 @@ module.exports = {
         .setDescription('Browse and purchase special packs!'),
 
     async execute(interaction) {
-        const shop = admin.getSpecialShop();
+        try {
+            const shop = admin.getSpecialShop();
 
-        if (!shop.enabled) {
-            return interaction.reply({
-                content: '🔒 The Special Shop is currently closed!',
-                ephemeral: true
-            });
-        }
-
-        if (!shop.items || shop.items.length === 0) {
-            return interaction.reply({
-                content: '🌼 There are no special packs available right now!',
-                ephemeral: true
-            });
-        }
-
-        const packs = admin.getPacks();
-
-        const availableItems = shop.items
-            .map(item => {
-                const pack = packs.packs[item.packId];
-
-                if (!pack || !pack.enabled) return null;
-
-                if (
-                    !Number.isSafeInteger(item.price) ||
-                    item.price < 0
-                ) {
-                    return null;
-                }
-
-                return {
-                    packId: item.packId,
-                    pack,
-                    price: item.price
-                };
-            })
-            .filter(Boolean)
-            .slice(0, 25);
-
-        if (availableItems.length === 0) {
-            return interaction.reply({
-                content: '🌼 There are currently no valid special packs!',
-                ephemeral: true
-            });
-        }
-
-        const menu = new StringSelectMenuBuilder()
-            .setCustomId('specialshop_select')
-            .setPlaceholder('Choose a special pack...')
-            .addOptions(
-                availableItems.map(item => ({
-                    label: item.pack.name.slice(0, 100),
-                    description:
-                        `${item.price.toLocaleString()} MossCoins • ${item.pack.amount} cards`,
-                    value: item.packId
-                }))
-            );
-
-        const selectRow = new ActionRowBuilder()
-            .addComponents(menu);
-
-        const buyButton = new ButtonBuilder()
-            .setCustomId('specialshop_buy')
-            .setLabel('Purchase Pack')
-            .setEmoji('🪙')
-            .setStyle(ButtonStyle.Success);
-
-        const buttonRow = new ActionRowBuilder()
-            .addComponents(buyButton);
-
-        await interaction.reply({
-            content:
-                '✨ **MOSSBOT SPECIAL SHOP** ✨\n\n' +
-                'Welcome to the Special Shop!\n' +
-                'Choose a pack, then press Purchase Pack.\n\n' +
-                'Your purchase results will be announced publicly!',
-            components: [selectRow, buttonRow],
-            ephemeral: true
-        });
-
-        const message = await interaction.fetchReply();
-
-        let selectedPackId = null;
-        let purchased = false;
-        let purchaseInProgress = false;
-
-        const collector = message.createMessageComponentCollector({
-            time: 120000
-        });
-
-        collector.on('collect', async i => {
-            if (i.user.id !== interaction.user.id) {
-                return i.reply({
-                    content: 'This shop belongs to someone else!',
+            if (!shop.enabled) {
+                return interaction.reply({
+                    content: '🔒 The Special Shop is currently closed!',
                     ephemeral: true
                 });
             }
 
-            if (purchaseInProgress) {
-                return i.reply({
-                    content: 'Your purchase is already being processed!',
+            if (!Array.isArray(shop.items) || shop.items.length === 0) {
+                return interaction.reply({
+                    content: '🌼 There are no special packs available right now!',
                     ephemeral: true
                 });
             }
 
-            if (purchased) {
-                return i.reply({
-                    content: 'You have already purchased from this shop session!',
+            const packs = admin.getPacks();
+
+            const availableItems = shop.items
+                .map(item => {
+                    const pack = packs.packs[item.packId];
+
+                    if (
+                        !pack ||
+                        !pack.enabled ||
+                        !Number.isSafeInteger(item.price) ||
+                        item.price < 0
+                    ) {
+                        return null;
+                    }
+
+                    return {
+                        packId: item.packId,
+                        pack,
+                        price: item.price
+                    };
+                })
+                .filter(Boolean)
+                .slice(0, 25);
+
+            if (availableItems.length === 0) {
+                return interaction.reply({
+                    content: '🌼 There are currently no valid special packs!',
                     ephemeral: true
                 });
             }
 
-            if (i.customId === 'specialshop_select') {
-                selectedPackId = i.values[0];
-
-                const selected = availableItems.find(
-                    item => item.packId === selectedPackId
+            const menu = new StringSelectMenuBuilder()
+                .setCustomId('specialshop_select')
+                .setPlaceholder('Choose a special pack...')
+                .addOptions(
+                    availableItems.map(item => ({
+                        label: item.pack.name.slice(0, 100),
+                        description:
+                            `${item.price.toLocaleString()} MossCoins`,
+                        value: item.packId
+                    }))
                 );
 
-                if (!selected) {
+            const selectRow = new ActionRowBuilder()
+                .addComponents(menu);
+
+            const buyButton = new ButtonBuilder()
+                .setCustomId('specialshop_buy')
+                .setLabel('Purchase Pack')
+                .setEmoji('🪙')
+                .setStyle(ButtonStyle.Success);
+
+            const buttonRow = new ActionRowBuilder()
+                .addComponents(buyButton);
+
+            await interaction.reply({
+                content:
+                    '✨ **MOSSBOT SPECIAL SHOP** ✨\n\n' +
+                    'Choose a special pack and press Purchase Pack.\n\n' +
+                    'Purchased packs will be added unopened to your `/inventory`!',
+                components: [selectRow, buttonRow],
+                ephemeral: true
+            });
+
+            const message = await interaction.fetchReply();
+
+            let selectedPackId = null;
+            let purchaseInProgress = false;
+            let purchased = false;
+
+            const collector = message.createMessageComponentCollector({
+                time: 120000,
+                filter: i => i.user.id === interaction.user.id
+            });
+
+            collector.on('collect', async i => {
+                if (purchaseInProgress) {
                     return i.reply({
-                        content: 'That pack is no longer available.',
+                        content: 'Your purchase is already processing!',
                         ephemeral: true
                     });
                 }
 
-                return i.update({
-                    content:
-                        '✨ **MOSSBOT SPECIAL SHOP** ✨\n\n' +
-                        `Selected: **${selected.pack.name}**\n` +
-                        `Cards per opening: **${selected.pack.amount}**\n` +
-                        `Price: **${selected.price.toLocaleString()} MossCoins**\n\n` +
-                        'Press Purchase Pack when ready!\n' +
-                        'Your results will be public.',
-                    components: [selectRow, buttonRow]
-                });
-            }
-
-            if (i.customId !== 'specialshop_buy') return;
-
-            if (!selectedPackId) {
-                return i.reply({
-                    content: 'Please select a pack first!',
-                    ephemeral: true
-                });
-            }
-
-            purchaseInProgress = true;
-            await i.deferUpdate();
-
-            let purchaseCompleted = false;
-
-            try {
-                const currentShop = admin.getSpecialShop();
-
-                if (!currentShop.enabled) {
-                    collector.stop();
-
-                    return message.edit({
-                        content: '🔒 The Special Shop has closed!',
-                        components: []
+                if (purchased) {
+                    return i.reply({
+                        content: 'You have already purchased from this shop session!',
+                        ephemeral: true
                     });
                 }
 
-                const item = currentShop.items.find(
-                    entry => entry.packId === selectedPackId
-                );
+                if (i.customId === 'specialshop_select') {
+                    selectedPackId = i.values[0];
 
-                const currentPacks = admin.getPacks();
-                const pack = currentPacks.packs[selectedPackId];
-
-                if (!item || !pack || !pack.enabled) {
-                    selectedPackId = null;
-
-                    return message.edit({
-                        content: 'That pack is no longer available!',
-                        components: [selectRow, buttonRow]
-                    });
-                }
-
-                if (
-                    !Number.isSafeInteger(item.price) ||
-                    item.price < 0 ||
-                    !Number.isSafeInteger(pack.amount) ||
-                    pack.amount < 1 ||
-                    pack.amount > 20
-                ) {
-                    throw new Error('Invalid pack price or amount.');
-                }
-
-                const user = economy.getUser(i.user.id);
-
-                if (user.coins < item.price) {
-                    return message.edit({
-                        content:
-                            `❌ You need **${item.price.toLocaleString()} MossCoins**!\n` +
-                            `You currently have **${user.coins.toLocaleString()} MossCoins**.`,
-                        components: [selectRow, buttonRow]
-                    });
-                }
-
-                // Draw every card before charging the player.
-                const rewards = [];
-
-                for (let count = 0; count < pack.amount; count++) {
-                    rewards.push(drawCard(pack));
-                }
-
-                // Prepare the reveal before completing the purchase.
-                const attachments = [];
-                const descriptions = [];
-
-                for (let index = 0; index < rewards.length; index++) {
-                    const card = rewards[index];
-
-                    const imagePath = cards.getCardImage(card);
-
-                    attachments.push(
-                        new AttachmentBuilder(imagePath, {
-                            name: `card_${index + 1}.png`
-                        })
+                    const selected = availableItems.find(
+                        item => item.packId === selectedPackId
                     );
 
-                    descriptions.push(
-                        `**${index + 1}. ${card.displayName || card.name}** — ${card.category.toUpperCase()}`
-                    );
-                }
+                    if (!selected) {
+                        return i.reply({
+                            content: 'That pack is no longer available!',
+                            ephemeral: true
+                        });
+                    }
 
-                // Safely charge the player and add the first card.
-                const purchase = economy.purchaseDailyShopCard(
-                    i.user.id,
-                    rewards[0].id,
-                    item.price
-                );
-
-                if (!purchase.success) {
-                    return message.edit({
+                    return i.update({
                         content:
-                            purchase.reason === 'funds'
-                                ? `❌ You need **${item.price.toLocaleString()} MossCoins** to buy this pack!`
-                                : '❌ The purchase could not be completed. No cards were awarded.',
+                            '✨ **MOSSBOT SPECIAL SHOP** ✨\n\n' +
+                            `**Selected:** ${selected.pack.name}\n` +
+                            `**Cards inside:** ${selected.pack.amount}\n` +
+                            `**Price:** ${selected.price.toLocaleString()} MossCoins\n\n` +
+                            'Press Purchase Pack when ready!',
                         components: [selectRow, buttonRow]
                     });
                 }
 
-                purchaseCompleted = true;
+                if (i.customId !== 'specialshop_buy') return;
 
-                // Add the remaining cards to the collection.
-                for (let index = 1; index < rewards.length; index++) {
-                    economy.addCard(i.user.id, rewards[index].id);
+                if (!selectedPackId) {
+                    return i.reply({
+                        content: 'Please select a pack first!',
+                        ephemeral: true
+                    });
                 }
 
-                purchased = true;
-                collector.stop();
+                purchaseInProgress = true;
+                await i.deferUpdate();
 
-                await interaction.channel.send({
-                    content:
-                        `🌼 **${i.user.username} opened ${pack.name}!**\n\n` +
-                        descriptions.join('\n') +
-                        `\n\n🪙 Spent: **${item.price.toLocaleString()} MossCoins**`,
-                    files: attachments
-                });
+                try {
+                    const currentShop = admin.getSpecialShop();
 
-                await interaction.deleteReply().catch(error => {
-                    console.error('Could not delete private shop:', error);
-                });
+                    if (!currentShop.enabled) {
+                        collector.stop();
 
-            } catch (error) {
-                console.error('Special Shop purchase error:', error);
+                        return message.edit({
+                            content: '🔒 The Special Shop has closed!',
+                            components: []
+                        });
+                    }
 
-                if (purchaseCompleted) {
+                    const item = currentShop.items.find(
+                        entry => entry.packId === selectedPackId
+                    );
+
+                    const currentPacks = admin.getPacks();
+                    const pack = currentPacks.packs[selectedPackId];
+
+                    if (!item || !pack || !pack.enabled) {
+                        return message.edit({
+                            content: 'That pack is no longer available!',
+                            components: [selectRow, buttonRow]
+                        });
+                    }
+
+                    const purchase = economy.purchasePack(
+                        i.user.id,
+                        selectedPackId,
+                        item.price,
+                        1
+                    );
+
+                    if (!purchase.success) {
+                        const errors = {
+                            funds: `You need ${item.price.toLocaleString()} MossCoins to buy this pack!`,
+                            pack_unavailable: 'This pack is no longer available.',
+                            inventory_error: 'The pack could not be added to your inventory.',
+                            invalid: 'The purchase details are invalid.'
+                        };
+
+                        return message.edit({
+                            content: `❌ ${errors[purchase.reason] || 'The purchase could not be completed.'}`,
+                            components: [selectRow, buttonRow]
+                        });
+                    }
+
                     purchased = true;
                     collector.stop();
 
                     await message.edit({
                         content:
-                            '⚠️ Your purchase was completed and your cards were added to /collection, but the public reveal could not be sent.',
+                            `🎉 **Purchase successful!**\n\n` +
+                            `You bought **${pack.name}** for **${item.price.toLocaleString()} MossCoins**.\n\n` +
+                            '📦 Your pack has been added **unopened** to `/inventory`!\n' +
+                            'Open your inventory whenever you are ready to reveal your cards.',
                         components: []
-                    }).catch(() => {});
+                    });
 
-                } else {
+                } catch (error) {
+                    console.error('Special Shop purchase error:', error);
+
                     await message.edit({
                         content:
-                            '❌ Something went wrong while opening the pack. No purchase was completed.\n' +
-                            'Please try again or contact an administrator.',
+                            '❌ Something went wrong with your purchase. Please try again or contact an administrator.',
                         components: [selectRow, buttonRow]
                     }).catch(() => {});
+
+                } finally {
+                    purchaseInProgress = false;
                 }
+            });
 
-            } finally {
-                purchaseInProgress = false;
-            }
-        });
+            collector.on('end', async () => {
+                if (!purchased) {
+                    await message.edit({
+                        content: '⏳ The Special Shop session has expired.',
+                        components: []
+                    }).catch(() => {});
+                }
+            });
 
-        collector.on('end', async () => {
-            if (!purchased) {
-                await message.edit({
-                    content: '⏳ The Special Shop session has expired.',
-                    components: []
+        } catch (error) {
+            console.error('Special Shop command error:', error);
+
+            if (interaction.replied || interaction.deferred) {
+                return interaction.followUp({
+                    content: '❌ The Special Shop encountered an error.',
+                    ephemeral: true
                 }).catch(() => {});
             }
-        });
+
+            return interaction.reply({
+                content: '❌ The Special Shop encountered an error.',
+                ephemeral: true
+            }).catch(() => {});
+        }
     }
 };
