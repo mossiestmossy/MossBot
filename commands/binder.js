@@ -17,7 +17,6 @@ const cardSystem = require('../utils/cards');
 const cardsFolder = path.join(__dirname, '..', 'cards');
 const unownedPath = path.join(cardsFolder, 'unowned.png');
 
-// Larger image so Discord has more room to display the binder.
 const WIDTH = 2400;
 const HEIGHT = 1600;
 
@@ -30,8 +29,9 @@ const PAGE_Y = 140;
 
 const PAGE_POSITIONS = [25, 1220];
 
-const CARD_WIDTH = 330;
-const CARD_HEIGHT = 290;
+// Portrait-shaped card slots.
+const CARD_WIDTH = 250;
+const CARD_HEIGHT = 390;
 
 const SECTION_INFO = {
     normal: {
@@ -106,6 +106,7 @@ async function getCachedImage(file) {
     }
 }
 
+// Shows the entire image while preserving its original proportions.
 function drawImageContained(ctx, image, x, y, width, height) {
     const scale = Math.min(
         width / image.width,
@@ -159,7 +160,6 @@ function drawPageBackground(ctx, pageX, category, section) {
     ctx.clip();
 
     if (category === 'mains') {
-        // Soft rainbow gradient for the Mains section.
         const gradient = ctx.createLinearGradient(
             pageX,
             PAGE_Y,
@@ -212,7 +212,6 @@ async function drawCard(ctx, card, user, x, y, section) {
 
     ctx.save();
 
-    // Card holder.
     roundedRect(
         ctx,
         x,
@@ -229,10 +228,10 @@ async function drawCard(ctx, card, user, x, y, section) {
     ctx.lineWidth = 4;
     ctx.stroke();
 
-    const imageX = x + 10;
+    const imageX = x + 8;
     const imageY = y + 8;
-    const imageWidth = CARD_WIDTH - 20;
-    const imageHeight = 230;
+    const imageWidth = CARD_WIDTH - 16;
+    const imageHeight = 330;
 
     let image = null;
 
@@ -271,17 +270,16 @@ async function drawCard(ctx, card, user, x, y, section) {
         );
     }
 
-    // Card name.
     ctx.fillStyle = '#252525';
-    ctx.font = 'bold 25px Arial';
+    ctx.font = 'bold 22px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
 
     ctx.fillText(
         card.displayName || card.name,
         x + CARD_WIDTH / 2,
-        y + 270,
-        CARD_WIDTH - 20
+        y + 370,
+        CARD_WIDTH - 16
     );
 
     ctx.restore();
@@ -323,7 +321,6 @@ async function generateBinder(user, category, spread) {
 
     const allCards = cardSystem.getAllCards();
 
-    // Keep database order so card positions never move.
     const cards = allCards.filter(
         card => card.category === category
     );
@@ -349,11 +346,9 @@ async function generateBinder(user, category, spread) {
         (spread + 1) * CARDS_PER_SPREAD
     );
 
-    // Outer binder cover.
     ctx.fillStyle = '#263C32';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Header.
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
 
@@ -382,7 +377,6 @@ async function generateBinder(user, category, spread) {
             section
         );
 
-        // Page number.
         ctx.fillStyle = '#292929';
         ctx.font = 'bold 28px Arial';
         ctx.textAlign = 'center';
@@ -395,15 +389,15 @@ async function generateBinder(user, category, spread) {
 
         const pageStart = side * CARDS_PER_PAGE;
 
-        // 4 rows × 3 columns.
+        // 3 rows × 4 columns.
         for (let index = 0; index < CARDS_PER_PAGE; index++) {
             const card = spreadCards[pageStart + index];
 
-            const row = Math.floor(index / 3);
-            const column = index % 3;
+            const row = Math.floor(index / 4);
+            const column = index % 4;
 
-            const cardX = pageX + 55 + column * 350;
-            const cardY = PAGE_Y + 85 + row * 315;
+            const cardX = pageX + 20 + column * 280;
+            const cardY = PAGE_Y + 85 + row * 410;
 
             if (card) {
                 await drawCard(
@@ -437,7 +431,6 @@ async function generateBinder(user, category, spread) {
         ctx.fill();
     }
 
-    // Footer.
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '26px Arial';
     ctx.textAlign = 'center';
