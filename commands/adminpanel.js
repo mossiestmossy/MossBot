@@ -1,4 +1,3 @@
-
 const {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -315,6 +314,18 @@ function section(sectionName, page = 0, guildId = null) {
                 }
             );
 
+            const deliveries = gifts.getDeliveries();
+            const recentDeliveries = deliveries.slice(-5).reverse();
+
+            embed.addFields({
+                name: 'Recent Gift Deliveries',
+                value: recentDeliveries.length
+                    ? recentDeliveries.map(delivery =>
+                        `• \`${delivery.id}\` — **${delivery.status}** (${delivery.deliveredUserIds?.length || 0}/${delivery.recipients?.length || 0} delivered)`
+                    ).join('\n')
+                    : 'No gift deliveries yet.'
+            });
+
             components = [
                 row(
                     button('admin_action_creategift', 'Create Gift', ButtonStyle.Success),
@@ -322,6 +333,14 @@ function section(sectionName, page = 0, guildId = null) {
                 ),
                 row(
                     button('admin_action_deletegift', 'Delete Gift', ButtonStyle.Danger)
+                ),
+                row(
+                    button('admin_action_sendgiftuser', 'Send to Player', ButtonStyle.Success),
+                    button('admin_action_sendgiftserver', 'Send to Server', ButtonStyle.Success)
+                ),
+                row(
+                    button('admin_action_sendgiftglobal', 'Send to Everyone', ButtonStyle.Primary),
+                    button('admin_action_retrygiftdelivery', 'Retry Delivery')
                 ),
                 row(
                     button('admin_gifts_previous', 'Previous Page', ButtonStyle.Secondary, page === 0),
@@ -669,12 +688,29 @@ function getModal(action) {
 
         deletegift: () => makeModal('deletegift', 'Delete Gift Template', [
             short('giftId', 'Gift template ID')
+        ]),
+
+        sendgiftuser: () => makeModal('sendgiftuser', 'Send Gift to Player', [
+            short('giftId', 'Saved gift template ID'),
+            short('userId', 'Recipient Discord user ID')
+        ]),
+
+        sendgiftserver: () => makeModal('sendgiftserver', 'Send Gift to Server', [
+            short('giftId', 'Saved gift template ID'),
+            short('guildId', 'Server Discord ID')
+        ]),
+
+        sendgiftglobal: () => makeModal('sendgiftglobal', 'Send Gift to Everyone', [
+            short('giftId', 'Saved gift template ID')
+        ]),
+
+        retrygiftdelivery: () => makeModal('retrygiftdelivery', 'Retry Gift Delivery', [
+            short('deliveryId', 'Delivery ID to retry')
         ])
     };
 
     return modals[action]?.() || null;
 }
-
 function getText(interaction, id) {
     return interaction.fields.getTextInputValue(id).trim();
 }
@@ -695,6 +731,23 @@ function getJSON(interaction, id) {
     } catch {
         throw new Error('The JSON you entered is invalid.');
     }
+}
+
+function formatGiftDelivery(result, fallbackId = '') {
+    const delivery = result?.delivery || {};
+    const deliveryId = delivery.id || result?.deliveryId || fallbackId;
+    const delivered = delivery.deliveredUserIds?.length || 0;
+    const recipients = delivery.recipients?.length || 0;
+    const failed = delivery.failedUserIds?.length || 0;
+    const failedGuilds = delivery.failedGuildIds?.length || 0;
+    const status = delivery.status || (result?.success ? 'completed' : 'unknown');
+
+    return (
+        `Gift delivery status: **${status}**\n` +
+        `Delivered: ${delivered}/${recipients}\n` +
+        `Failed recipients: ${failed} · Failed servers: ${failedGuilds}\n` +
+        `Delivery ID: \`${deliveryId || 'Unavailable'}\``
+    );
 }
 
 function buildDailyShopAnnouncement() {
@@ -1049,6 +1102,81 @@ async function handleModal(interaction) {
                 break;
             }
 
+            case 'sendgiftuser': {
+                const userId = getText(interaction, 'userId');
+
+                if (!/^\d{17,20}$/.test(userId)) {
+                    throw new Error('Please enter a valid Discord user ID.');
+                }
+
+                const delivery = await gifts.deliverGift(
+                    interaction.client,
+                    getText(interaction, 'giftId'),
+                    { type: 'user', userId },
+                    interaction.user.id
+                );
+
+                if (!delivery.delivery) {
+                    throw new Error(delivery.reason || 'Gift delivery could not be created.');
+                }
+
+                result = `Sent gift to user ${userId}.\n${formatGiftDelivery(delivery)}`;
+                break;
+            }
+
+            case 'sendgiftserver': {
+                const guildId = getText(interaction, 'guildId');
+
+                if (!/^\d{17,20}$/.test(guildId)) {
+                    throw new Error('Please enter a valid Discord server ID.');
+                }
+
+                const delivery = await gifts.deliverGift(
+                    interaction.client,
+                    getText(interaction, 'giftId'),
+                    { type: 'server', guildId },
+                    interaction.user.id
+                );
+
+                if (!delivery.delivery) {
+                    throw new Error(delivery.reason || 'Gift delivery could not be created.');
+                }
+
+                result = `Processed gift delivery for server ${guildId}.\n${formatGiftDelivery(delivery)}`;
+                break;
+            }
+
+            case 'sendgiftglobal': {
+                const delivery = await gifts.deliverGift(
+                    interaction.client,
+                    getText(interaction, 'giftId'),
+                    { type: 'global' },
+                    interaction.user.id
+                );
+
+                if (!delivery.delivery) {
+                    throw new Error(delivery.reason || 'Gift delivery could not be created.');
+                }
+
+                result = `Processed global gift delivery.\n${formatGiftDelivery(delivery)}`;
+                break;
+            }
+
+            case 'retrygiftdelivery': {
+                const deliveryId = getText(interaction, 'deliveryId');
+                const retry = await gifts.retryDelivery(
+                    interaction.client,
+                    deliveryId
+                );
+
+                if (!retry.delivery) {
+                    throw new Error(retry.reason || 'Delivery record not found.');
+                }
+
+                result = `Retry processed.\n${formatGiftDelivery(retry, deliveryId)}`;
+                break;
+            }
+
             case 'sendannouncement': {
                 const title = getText(interaction, 'title');
                 const message = getText(interaction, 'message');
@@ -1133,7 +1261,6 @@ async function handleModal(interaction) {
 
     return true;
 }
-
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('admin')
