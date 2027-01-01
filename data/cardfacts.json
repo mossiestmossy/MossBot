@@ -1,0 +1,203 @@
+
+{
+  "normal:blot": [
+    {"text":"Blot's active ability, Blot Jr., places a decoy that attracts nearby Twisteds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Blot Jr. costs 10 Tapes, with the cost increasing by 10 for each additional Blot on the team.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:boxten": [
+    {"text":"Boxten's Wind-Up ability increases his Extraction Speed by 6% for every living Toon.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Boxten's Wind-Up bonus can reach a maximum of 48%.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:brightney": [
+    {"text":"Brightney's Night Light ability reveals Twisteds during Blackouts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Night Light reveals Twisteds for 8 seconds and has a 45-second cooldown.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:brusha": [
+    {"text":"Brusha can paint nearby Machines to inspire Toons who are extracting from them.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Brusha's Artistic Inspiration gives extracting Toons 25% faster Extraction Speed and a 15% higher Skill Check chance.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:connie": [
+    {"text":"Connie's Haunting Escape makes her invisible for 5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Lethal Twisteds can still see Connie while Haunting Escape is active.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:cosmo": [
+    {"text":"Cosmo's Sharing is Caring ability lets him give one of his own Hearts to another Toon.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Cosmo cannot use Sharing is Caring when he only has one Heart remaining.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:finn": [
+    {"text":"Finn's Reel In ability gives him a 35% Movement Speed boost when any Machine is completed.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Finn's Reel In speed boost lasts for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:flutter": [
+    {"text":"Flutter's Floaty Dash lets her dash forward with a large temporary Movement Speed increase.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Flutter's dash effect lasts for 0.75 seconds and has a 45-second cooldown.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:gigi": [
+    {"text":"Gigi's Surprise! ability gives her a random item from any tier.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Surprise! can give Gigi items from Dandy's Shop as well as other item tiers.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:glisten": [
+    {"text":"Glisten can travel through a mirror to teleport to a targeted Toon.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Glisten's Reflection ability can teleport to a Toon even without direct line of sight.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:goob": [
+    {"text":"Goob's Hug! ability pulls other Toons towards his position.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Goob needs direct line of sight to use Hug! on another Toon.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:looey": [
+    {"text":"Looey gains 20% more Movement Speed for each Heart he is missing.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"At one remaining Heart, Looey receives a 40% Movement Speed multiplier bonus. Healing him removes the bonus.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:poppy": [
+    {"text":"Poppy's Panic Pop ability activates when she is attacked.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Panic Pop gives Poppy a 50% Speed boost for 3 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:razzle-dazzle": [
+    {"text":"Razzle and Dazzle have a passive ability called Comedy/Tragedy.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Their ability changes their focus between Movement Speed on odd-numbered Floors and Extraction Speed on even-numbered Floors.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:rodger": [
+    {"text":"Rodger's Detective ability doubles the Research he earns from Capsules.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Rodger also earns twice as much Research from encountering Twisteds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:scraps": [
+    {"text":"Scraps can use Crafty Grapple to pull herself towards another Toon or a Machine.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Crafty Grapple requires direct line of sight and has a 25-second cooldown.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:shrimpo": [
+    {"text":"Shrimpo's passive ability is called Bully.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Shrimpo has drastically lower Stealth than other Toons, making him a challenge character.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:squirm": [
+    {"text":"Squirm can eat books with Distressed Delicacy to gain 100% Extraction Speed for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Squirm's ability cooldown recovers twice as fast when he is near a bookshelf.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:teagan": [
+    {"text":"Teagan's Tea Time ability lets her heal herself by spending Tapes.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Tea Time costs 75 Tapes to restore one Heart and has a 100-second cooldown.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:tisha": [
+    {"text":"Tisha's Tidy Up! ability creates a pulse that increases nearby Toons' Movement Speed by 25%.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Tidy Up! also removes Ichor puddles within its radius, and its speed boost lasts 5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:toodles": [
+    {"text":"Toodles' Beginner's Luck ability gives her a random boost to one of her stats.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"The random stat boost is 15% and lasts for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:waxwell": [
+    {"text":"Waxwell's Ignite ability removes his Tired II debuff for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Toons who touch Waxwell's flame trail gain faster ability cooldown recovery for 5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:yatta": [
+    {"text":"Yatta's Piñata Party ability drops two random candy Items after she completes a Machine.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Yatta drops four random candy Items when she is injured.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:coal": [
+    {"text":"Coal's Avalanche! ability creates a trail of snow behind her.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Coal's snow patches can interrupt Twisted chases and block their line of sight for a short time.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:cocoa": [
+    {"text":"Cocoa can place a BonBon candy item that another Toon can pick up and use.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"BonBon gives its user 50% more Extraction Speed and 25% more Movement Speed for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:eclipse": [
+    {"text":"Eclipse transforms during Blackouts using her Total Eclipse passive ability.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"During her transformation, Eclipse gains two Stamina Stars and a 20% Movement Speed boost.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:eggson": [
+    {"text":"Eggson's Fixer Upper ability uses his cane on a Machine the first time he extracts from it.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Fixer Upper grants 20% Machine completion and can only activate once per Machine.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:flyte": [
+    {"text":"Flyte's Gust ability places a Gust at his location for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Toons who walk through Flyte's Gust receive a 15% Movement Speed boost for 5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:ginger": [
+    {"text":"Ginger's Baked with Care! ability can heal a targeted Toon to full Hearts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Baked with Care! costs 100 Tapes, and each extra Ginger increases the cost by 50 Tapes and the cooldown by 30 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:ribecca": [
+    {"text":"Ribecca's The Undead passive makes her immune to applied debuffs, excluding Trinket effects.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"When Ribecca's immunity activates, she receives a random buff for 10 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:rudie": [
+    {"text":"Rudie's Antler Charge lets him quickly charge forward in a short burst.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Antler Charge has a 23-second cooldown.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "normal:soulvester": [
+    {"text":"Soulvester can spend one of his Hearts to guard an ally with Soul Shield.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"When Soulvester blocks an attack with Soul Shield, he stuns the attacking Twisted for 1.5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:astro": [
+    {"text":"Astro's Nap Time ability can fully restore the Stamina of nearby Toons.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Astro's Well Rested passive makes his Stamina regenerate 50% faster and lets him see Toons below 50% Stamina.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:bassie": [
+    {"text":"Bassie's Springful Sharing ability lets her drop items from her inventory for other Toons.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Bassie's Easter Basket passive gives her one extra inventory slot.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:bobette": [
+    {"text":"Bobette can hide inside a gift box with Precious Packaging, becoming invincible for 8 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Bobette cannot move while Precious Packaging is active, but her Festive Aura boosts nearby Toons' Stamina regeneration and Movement Speed.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:gourdy": [
+    {"text":"Gourdy's Trick or Treat ability gives nearby Toons a random 20% stat boost for 15 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Gourdy's Sugar Rush passive gives all players a 20% Speed boost when the Elevator opens and when Panic Mode begins.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:pebble": [
+    {"text":"Pebble's Fetch! passive highlights nearby items so they are easier to find.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Pebble can use Speak! to bark loudly, lowering his Stealth and alerting nearby Twisteds to his location.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:shelly": [
+    {"text":"Shelly's Inspiration ability boosts a selected Toon's Extraction Speed by 75%.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Shelly's Inspiration boost lasts 15 seconds, while her Problem Solver passive gives her a 25% Movement Speed boost after a Machine is completed.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:sprout": [
+    {"text":"Sprout's Baked Sweets ability heals a targeted Toon by one Heart for 100 Tapes.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Sprout's Overprotective passive lets him see the locations and current Health of all living Toons.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "mains:vee": [
+    {"text":"Vee's Mic Check ability highlights all Twisteds and Machines on the Floor for 5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Vee's Camera Hijack passive highlights the two nearest uncompleted Machines.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "lethals:dandy": [
+    {"text":"Dandy's passive ability is named Dandy's World, with the description 'The star of the show.'","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Dandy was the first Ichor-based life form created at Gardenview, according to the Research notes.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/research/"}
+  ],
+  "lethals:dessa": [
+    {"text":"Dessa's full name is Dr. Medessa Injectine, and she is one of the four Lethal Toons.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dessa/"},
+    {"text":"Dessa coordinates The Labs, where she oversees research and adjusts parts of the challenge for visiting teams.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dessa/"}
+  ],
+  "lethals:dioda": [
+    {"text":"Dioda's full name is Dioda Watts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dioda/"},
+    {"text":"Dioda controls Gardenview's electrical systems and is responsible for the in-game Blackouts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dioda/"}
+  ],
+  "lethals:dyle": [
+    {"text":"Dyle controls the Gardenview Train Center and oversees the Lobby's train.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dyle/"},
+    {"text":"Dyle is a shopkeeper who sells cosmetics such as skins, stickers and other merchandise.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dyle/"}
+  ],
+  "special:dessa_fullart": [
+    {"text":"Dessa's full name is Dr. Medessa Injectine, and she is one of the four Lethal Toons.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dessa/"},
+    {"text":"Dessa coordinates The Labs, where she oversees research and adjusts parts of the challenge for visiting teams.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dessa/"}
+  ],
+  "special:dioda_fullart": [
+    {"text":"Dioda's full name is Dioda Watts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dioda/"},
+    {"text":"Dioda controls Gardenview's electrical systems and is responsible for the in-game Blackouts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/dioda/"}
+  ],
+  "special:brightney_fullart": [
+    {"text":"Brightney's Night Light ability reveals Twisteds during Blackouts.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Night Light reveals Twisteds for 8 seconds and has a 45-second cooldown.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "special:vee_fullart": [
+    {"text":"Vee's Mic Check ability highlights all Twisteds and Machines on the Floor for 5 seconds.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Vee's Camera Hijack passive highlights the two nearest uncompleted Machines.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "special:finn-shrimpo_fullart": [
+    {"text":"Finn's Reel In ability gives him a 35% Movement Speed boost when any Machine is completed.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Shrimpo has drastically lower Stealth than other Toons, making him a challenge character.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ],
+  "special:astro_fullart": [
+    {"text":"Astro's Nap Time ability can fully restore the Stamina of nearby Toons.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"},
+    {"text":"Astro's Well Rested passive makes his Stamina regenerate 50% faster and lets him see Toons below 50% Stamina.","source":"Dandy's World Wiki","url":"https://dandysworldwiki.org/wiki/abilities/"}
+  ]
+}
