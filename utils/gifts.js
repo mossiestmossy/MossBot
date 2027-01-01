@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const { randomUUID } = require('crypto');
 
+const economy = require('./economy');
+
 const dataFolder = path.join(__dirname, '..', 'data');
 const dataFile = path.join(dataFolder, 'gifts.json');
 
@@ -13,16 +15,15 @@ if (!fs.existsSync(dataFolder)) {
 if (!fs.existsSync(dataFile)) {
     fs.writeFileSync(
         dataFile,
-        JSON.stringify({ gifts: [] }, null, 2)
+        JSON.stringify({ gifts: [], deliveries: [] }, null, 2)
     );
 }
 
 function loadData() {
     const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
 
-    if (!Array.isArray(data.gifts)) {
-        data.gifts = [];
-    }
+    if (!Array.isArray(data.gifts)) data.gifts = [];
+    if (!Array.isArray(data.deliveries)) data.deliveries = [];
 
     return data;
 }
@@ -30,16 +31,12 @@ function loadData() {
 function saveData(data) {
     const tempFile = `${dataFile}.tmp`;
 
-    fs.writeFileSync(
-        tempFile,
-        JSON.stringify(data, null, 2)
-    );
-
+    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2));
     fs.renameSync(tempFile, dataFile);
 }
 
 function validateContents(contents) {
-    if (!contents || typeof contents !== 'object') {
+    if (!contents || typeof contents !== 'object' || Array.isArray(contents)) {
         return false;
     }
 
@@ -59,6 +56,7 @@ function validateContents(contents) {
     for (const card of cards) {
         if (
             !card.cardId ||
+            typeof card.cardId !== 'string' ||
             !Number.isSafeInteger(card.amount) ||
             card.amount < 1
         ) {
@@ -69,6 +67,7 @@ function validateContents(contents) {
     for (const pack of packs) {
         if (
             !pack.packId ||
+            typeof pack.packId !== 'string' ||
             !Number.isSafeInteger(pack.amount) ||
             pack.amount < 1
         ) {
@@ -76,50 +75,30 @@ function validateContents(contents) {
         }
     }
 
-    return cards.length > 0 ||
-        packs.length > 0 ||
-        coins > 0;
+    return cards.length > 0 || packs.length > 0 || coins > 0;
 }
 
-function cleanContents(contents) {
-    return {
-        cards: (contents.cards ?? []).map(card => ({
-            cardId: card.cardId,
-            amount: card.amount
-        })),
+// ------------------------------
+// GIFT TEMPLATE MANAGER
+// ------------------------------
 
-        packs: (contents.packs ?? []).map(pack => ({
-            packId: pack.packId,
-            amount: pack.amount
-        })),
-
-        coins: contents.coins ?? 0
-    };
-}
-
-// Get every saved gift template.
 function getGifts() {
     return loadData().gifts;
 }
 
-// Get one gift template by ID.
 function getGift(giftId) {
     return loadData().gifts.find(
         gift => gift.id === giftId
     ) || null;
 }
 
-// Create a new gift template.
 function createGift(name, contents) {
     if (
         typeof name !== 'string' ||
         !name.trim() ||
         !validateContents(contents)
     ) {
-        return {
-            success: false,
-            reason: 'invalid'
-        };
+        return { success: false, reason: 'invalid' };
     }
 
     const data = loadData();
@@ -135,32 +114,39 @@ function createGift(name, contents) {
     data.gifts.push(gift);
     saveData(data);
 
+    return { success: true, gift };
+}
+
+function cleanContents(contents) {
     return {
-        success: true,
-        gift
+        cards: (contents.cards ?? []).map(card => ({
+            cardId: card.cardId,
+            amount: card.amount
+        })),
+        packs: (contents.packs ?? []).map(pack => ({
+            packId: pack.packId,
+            amount: pack.amount
+        })),
+        coins: contents.coins ?? 0
     };
 }
 
-// Edit an existing gift template.
 function editGift(giftId, changes) {
-    if (!giftId || !changes || typeof changes !== 'object') {
-        return {
-            success: false,
-            reason: 'invalid'
-        };
+    if (
+        !giftId ||
+        !changes ||
+        typeof changes !== 'object' ||
+        Array.isArray(changes)
+    ) {
+        return { success: false, reason: 'invalid' };
     }
 
     const data = loadData();
 
-    const gift = data.gifts.find(
-        item => item.id === giftId
-    );
+    const gift = data.gifts.find(item => item.id === giftId);
 
     if (!gift) {
-        return {
-            success: false,
-            reason: 'not_found'
-        };
+        return { success: false, reason: 'not_found' };
     }
 
     if (changes.name !== undefined) {
@@ -168,10 +154,7 @@ function editGift(giftId, changes) {
             typeof changes.name !== 'string' ||
             !changes.name.trim()
         ) {
-            return {
-                success: false,
-                reason: 'invalid_name'
-            };
+            return { success: false, reason: 'invalid_name' };
         }
 
         gift.name = changes.name.trim();
@@ -179,26 +162,18 @@ function editGift(giftId, changes) {
 
     if (changes.contents !== undefined) {
         if (!validateContents(changes.contents)) {
-            return {
-                success: false,
-                reason: 'invalid_contents'
-            };
+            return { success: false, reason: 'invalid_contents' };
         }
 
         gift.contents = cleanContents(changes.contents);
     }
 
     gift.updatedAt = Date.now();
-
     saveData(data);
 
-    return {
-        success: true,
-        gift
-    };
+    return { success: true, gift };
 }
 
-// Delete a gift template.
 function deleteGift(giftId) {
     const data = loadData();
 
@@ -206,9 +181,7 @@ function deleteGift(giftId) {
         gift => gift.id === giftId
     );
 
-    if (index === -1) {
-        return false;
-    }
+    if (index === -1) return false;
 
     data.gifts.splice(index, 1);
     saveData(data);
@@ -216,7 +189,6 @@ function deleteGift(giftId) {
     return true;
 }
 
-// Create a safe copy of a template for delivery.
 function getGiftForDelivery(giftId) {
     const gift = getGift(giftId);
 
@@ -224,10 +196,280 @@ function getGiftForDelivery(giftId) {
 
     return {
         name: gift.name,
-        contents: JSON.parse(
-            JSON.stringify(gift.contents)
-        )
+        contents: JSON.parse(JSON.stringify(gift.contents))
     };
+}
+
+// ------------------------------
+// DELIVERY RECORDS
+// ------------------------------
+
+function getDeliveries() {
+    return loadData().deliveries;
+}
+
+function getDelivery(deliveryId) {
+    return loadData().deliveries.find(
+        delivery => delivery.id === deliveryId
+    ) || null;
+}
+
+function createDelivery(giftId, target, sentBy = null) {
+    if (
+        !giftId ||
+        !target ||
+        typeof target !== 'object' ||
+        !['user', 'server', 'global'].includes(target.type)
+    ) {
+        return { success: false, reason: 'invalid_target' };
+    }
+
+    const gift = getGiftForDelivery(giftId);
+
+    if (!gift) {
+        return { success: false, reason: 'gift_not_found' };
+    }
+
+    if (
+        target.type === 'user' &&
+        (typeof target.userId !== 'string' || !target.userId)
+    ) {
+        return { success: false, reason: 'invalid_user' };
+    }
+
+    if (
+        target.type === 'server' &&
+        (typeof target.guildId !== 'string' || !target.guildId)
+    ) {
+        return { success: false, reason: 'invalid_server' };
+    }
+
+    const data = loadData();
+
+    const delivery = {
+        id: randomUUID(),
+        giftId,
+        giftName: gift.name,
+        contents: gift.contents,
+        target: { ...target },
+        sentBy,
+        recipients: [],
+        deliveredUserIds: [],
+        failedUserIds: [],
+        failedGuildIds: [],
+        status: 'pending',
+        createdAt: Date.now(),
+        completedAt: null
+    };
+
+    data.deliveries.push(delivery);
+    saveData(data);
+
+    return { success: true, delivery };
+}
+
+async function findRecipients(client, delivery) {
+    const userIds = new Set();
+    const failedGuildIds = [];
+
+    if (delivery.target.type === 'user') {
+        userIds.add(delivery.target.userId);
+    }
+
+    if (delivery.target.type === 'server') {
+        const guild = await client.guilds.fetch(
+            delivery.target.guildId
+        );
+
+        const members = await guild.members.fetch();
+
+        for (const member of members.values()) {
+            if (!member.user.bot) userIds.add(member.id);
+        }
+    }
+
+    if (delivery.target.type === 'global') {
+        const guilds = [...client.guilds.cache.values()];
+
+        for (const cachedGuild of guilds) {
+            try {
+                const guild = await client.guilds.fetch(cachedGuild.id);
+                const members = await guild.members.fetch();
+
+                for (const member of members.values()) {
+                    if (!member.user.bot) userIds.add(member.id);
+                }
+            } catch (error) {
+                console.error(
+                    `Could not fetch members for guild ${cachedGuild.id}:`,
+                    error
+                );
+
+                failedGuildIds.push(cachedGuild.id);
+            }
+        }
+    }
+
+    return {
+        userIds: [...userIds],
+        failedGuildIds
+    };
+}
+
+async function processDelivery(client, deliveryId) {
+    let data = loadData();
+
+    let delivery = data.deliveries.find(
+        item => item.id === deliveryId
+    );
+
+    if (!delivery) {
+        return { success: false, reason: 'delivery_not_found' };
+    }
+
+    if (delivery.status === 'completed') {
+        return {
+            success: true,
+            alreadyCompleted: true,
+            delivery
+        };
+    }
+
+    delivery.status = 'processing';
+    saveData(data);
+
+    let recipientResult;
+
+    try {
+        recipientResult = await findRecipients(client, delivery);
+    } catch (error) {
+        data = loadData();
+
+        delivery = data.deliveries.find(
+            item => item.id === deliveryId
+        );
+
+        delivery.status = 'failed';
+        delivery.lastError = error.message;
+        saveData(data);
+
+        return {
+            success: false,
+            reason: 'recipient_fetch_failed',
+            error: error.message
+        };
+    }
+
+    data = loadData();
+
+    delivery = data.deliveries.find(
+        item => item.id === deliveryId
+    );
+
+    const knownRecipients = new Set(delivery.recipients || []);
+
+    for (const userId of recipientResult.userIds) {
+        knownRecipients.add(userId);
+    }
+
+    delivery.recipients = [...knownRecipients];
+    delivery.failedGuildIds = recipientResult.failedGuildIds;
+    delivery.lastError = null;
+
+    saveData(data);
+
+    const delivered = new Set(delivery.deliveredUserIds || []);
+    const failed = new Set(delivery.failedUserIds || []);
+
+    for (const userId of delivery.recipients) {
+        if (delivered.has(userId)) continue;
+
+        try {
+            const gift = {
+                name: delivery.giftName,
+                contents: delivery.contents,
+                sentBy: delivery.sentBy
+            };
+
+            // Pass the unique delivery ID to economy.js.
+            // This prevents duplicate gifts on retries.
+            const newGift = economy.addGift(
+                userId,
+                gift,
+                delivery.id
+            );
+
+            if (!newGift || !newGift.id) {
+                throw new Error('Could not add gift to player.');
+            }
+
+            delivered.add(userId);
+            failed.delete(userId);
+        } catch (error) {
+            console.error(
+                `Could not deliver gift to ${userId}:`,
+                error
+            );
+
+            failed.add(userId);
+        }
+
+        data = loadData();
+
+        delivery = data.deliveries.find(
+            item => item.id === deliveryId
+        );
+
+        delivery.deliveredUserIds = [...delivered];
+        delivery.failedUserIds = [...failed];
+
+        saveData(data);
+    }
+
+    data = loadData();
+
+    delivery = data.deliveries.find(
+        item => item.id === deliveryId
+    );
+
+    if (
+        delivery.failedUserIds.length === 0 &&
+        delivery.failedGuildIds.length === 0
+    ) {
+        delivery.status = 'completed';
+        delivery.completedAt = Date.now();
+    } else if (delivery.deliveredUserIds.length > 0) {
+        delivery.status = 'partial';
+    } else {
+        delivery.status = 'failed';
+    }
+
+    saveData(data);
+
+    return {
+        success: delivery.status === 'completed',
+        delivery
+    };
+}
+
+async function deliverGift(client, giftId, target, sentBy = null) {
+    const created = createDelivery(giftId, target, sentBy);
+
+    if (!created.success) return created;
+
+    const result = await processDelivery(
+        client,
+        created.delivery.id
+    );
+
+    return {
+        ...result,
+        deliveryId: created.delivery.id
+    };
+}
+
+async function retryDelivery(client, deliveryId) {
+    return processDelivery(client, deliveryId);
 }
 
 module.exports = {
@@ -236,5 +478,10 @@ module.exports = {
     createGift,
     editGift,
     deleteGift,
-    getGiftForDelivery
+    getGiftForDelivery,
+    getDeliveries,
+    getDelivery,
+    createDelivery,
+    deliverGift,
+    retryDelivery
 };

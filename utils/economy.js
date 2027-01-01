@@ -40,6 +40,7 @@ function createUser() {
         cards: {},
         packs: {},
         gifts: [],
+        processedGiftDeliveries: [],
         lastDaily: 0
     };
 }
@@ -59,6 +60,11 @@ function normaliseUser(user) {
 
     if (!Array.isArray(user.gifts)) {
         user.gifts = [];
+        changed = true;
+    }
+
+    if (!Array.isArray(user.processedGiftDeliveries)) {
+        user.processedGiftDeliveries = [];
         changed = true;
     }
 
@@ -88,8 +94,7 @@ function getUser(userId) {
     return data.users[userId];
 }
 
-// Move any older pack-count inventory into individual pack instances.
-// This preserves packs purchased before the new pack inventory system.
+// Move older pack-count inventory into individual pack instances.
 function migrateLegacyPacks(userId) {
     const data = loadData();
     const user = data.users[userId];
@@ -135,7 +140,11 @@ function migrateLegacyPacks(userId) {
 }
 
 function addCoins(userId, amount) {
-    if (!Number.isSafeInteger(amount)) {
+    if (
+        !userId ||
+        !Number.isSafeInteger(amount) ||
+        amount < 0
+    ) {
         throw new Error('Invalid MossCoin amount.');
     }
 
@@ -154,6 +163,10 @@ function addCoins(userId, amount) {
 }
 
 function addCard(userId, cardName) {
+    if (!userId || !cardName) {
+        throw new Error('Invalid card or user.');
+    }
+
     const data = loadData();
 
     if (!data.users[userId]) {
@@ -192,7 +205,7 @@ function removeCard(userId, cardName, amount = 1) {
     return true;
 }
 
-// Packs are individual instances; gifts remain in economy.json.
+// Packs are stored separately. Gifts remain in economy.json.
 function getInventory(userId) {
     migrateLegacyPacks(userId);
 
@@ -320,9 +333,10 @@ function purchasePack(userId, packId, price, amount = 1) {
     };
 }
 
-// Create a gift containing snapshots of its pack contents.
-// Later Admin Panel edits will not change these snapshots.
-function addGift(userId, gift) {
+// Add a gift to a player.
+// deliveryId prevents the same delivery being added twice,
+// including when the original gift has already been claimed.
+function addGift(userId, gift, deliveryId = null) {
     if (
         !userId ||
         !gift ||
@@ -332,6 +346,38 @@ function addGift(userId, gift) {
         typeof gift.contents !== 'object'
     ) {
         throw new Error('Invalid gift.');
+    }
+
+    if (
+        deliveryId !== null &&
+        (typeof deliveryId !== 'string' || !deliveryId)
+    ) {
+        throw new Error('Invalid gift delivery ID.');
+    }
+
+    const data = loadData();
+
+    if (!data.users[userId]) {
+        data.users[userId] = createUser();
+    }
+
+    const user = data.users[userId];
+    normaliseUser(user);
+
+    if (
+        deliveryId &&
+        user.processedGiftDeliveries.includes(deliveryId)
+    ) {
+        const existingGift = user.gifts.find(
+            item => item.deliveryId === deliveryId
+        );
+
+        return existingGift
+            ? JSON.parse(JSON.stringify(existingGift))
+            : {
+                id: deliveryId,
+                alreadyDelivered: true
+            };
     }
 
     const cards = Array.isArray(gift.contents.cards)
@@ -388,15 +434,6 @@ function addGift(userId, gift) {
         });
     }
 
-    const data = loadData();
-
-    if (!data.users[userId]) {
-        data.users[userId] = createUser();
-    }
-
-    const user = data.users[userId];
-    normaliseUser(user);
-
     const newGift = {
         id: randomUUID(),
         name: gift.name.trim(),
@@ -406,13 +443,19 @@ function addGift(userId, gift) {
             coins
         },
         sentBy: gift.sentBy || null,
+        deliveryId,
         createdAt: Date.now()
     };
 
     user.gifts.push(newGift);
 
+    if (deliveryId) {
+        user.processedGiftDeliveries.push(deliveryId);
+    }
+
     saveData(data);
-    return newGift;
+
+    return JSON.parse(JSON.stringify(newGift));
 }
 
 function getGift(userId, giftId) {
@@ -445,9 +488,20 @@ function removeGift(userId, giftId) {
     return true;
 }
 
+// Claim a gift safely.
+//
+// Packs are added first with a unique giftClaimKey.
+// If the process stops halfway through, a retry can recognise
+// which packs were already added.
+//
+// Cards, coins and gift removal are saved together afterwards.
 function claimGift(userId, giftId) {
-    const data = loadData();
-    const user = data.users[userId];
+    if (!userId || !giftId) {
+        return { success: false, reason: 'invalid' };
+    }
+
+    let data = loadData();
+    let user = data.users[userId];
 
     if (!user) {
         return { success: false, reason: 'not_found' };
@@ -501,7 +555,6 @@ function claimGift(userId, giftId) {
             return { success: false, reason: 'invalid_gift' };
         }
 
-        // New gifts already contain saved pack snapshots.
         if (
             Array.isArray(entry.instances) &&
             entry.instances.length === entry.amount
@@ -520,12 +573,15 @@ function claimGift(userId, giftId) {
                 packInstances.push(instance);
             }
         } else {
-            // Support gifts created before pack snapshots were added.
+            // Compatibility with older gifts without pack snapshots.
             for (let i = 0; i < entry.amount; i++) {
                 const instance = packSystem.createPackInstance(entry.packId);
 
                 if (!instance) {
-                    return { success: false, reason: 'pack_unavailable' };
+                    return {
+                        success: false,
+                        reason: 'pack_unavailable'
+                    };
                 }
 
                 packInstances.push(instance);
@@ -533,27 +589,63 @@ function claimGift(userId, giftId) {
         }
     }
 
-    // Add pack snapshots to the separate pack inventory.
-    for (const instance of packInstances) {
-        if (!packInventory.addPack(userId, instance)) {
-            return { success: false, reason: 'inventory_error' };
+    // Check and add each pack using a stable marker.
+    const existingPacks = packInventory.getPacks(userId);
+    const existingClaimKeys = new Set(
+        existingPacks
+            .map(pack => pack.giftClaimKey)
+            .filter(Boolean)
+    );
+
+    for (let i = 0; i < packInstances.length; i++) {
+        const instance = packInstances[i];
+        const claimKey = `${gift.id}:${instance.id || i}`;
+
+        if (existingClaimKeys.has(claimKey)) {
+            continue;
         }
+
+        packInventory.addPack(userId, {
+            ...instance,
+            giftClaimKey: claimKey
+        });
+
+        existingClaimKeys.add(claimKey);
     }
 
-    // Cards go directly into the user's collection data.
+    // Reload the economy data before applying the other rewards.
+    data = loadData();
+    user = data.users[userId];
+
+    if (!user) {
+        return { success: false, reason: 'not_found' };
+    }
+
+    normaliseUser(user);
+
+    const currentGiftIndex = user.gifts.findIndex(
+        item => item.id === giftId
+    );
+
+    if (currentGiftIndex === -1) {
+        return { success: false, reason: 'not_found' };
+    }
+
+    const currentGift = user.gifts[currentGiftIndex];
+
     for (const card of cards) {
         user.cards[card.cardId] =
             (user.cards[card.cardId] || 0) + card.amount;
     }
 
     user.coins += coins;
-    user.gifts.splice(giftIndex, 1);
+    user.gifts.splice(currentGiftIndex, 1);
 
     saveData(data);
 
     return {
         success: true,
-        giftName: gift.name,
+        giftName: currentGift.name,
         cards,
         packs: packInstances,
         coins,
@@ -629,7 +721,6 @@ function tradeAssets(
     }
 
     // Pack-only trades are handled by packinventory.
-    // This function handles any cards and coins included in a trade.
     if (
         offeredCards.length === 0 &&
         requestedCards.length === 0 &&
@@ -727,6 +818,14 @@ function tradeCards(fromUser, toUser, offeredCards, requestedCards) {
 }
 
 function claimDaily(userId, reward) {
+    if (
+        !userId ||
+        !Number.isSafeInteger(reward) ||
+        reward < 0
+    ) {
+        return { success: false, reason: 'invalid' };
+    }
+
     const data = loadData();
 
     if (!data.users[userId]) {
