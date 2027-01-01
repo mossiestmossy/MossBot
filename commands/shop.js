@@ -21,7 +21,6 @@ module.exports = {
         const packData = admin.getPacks();
         const specialShop = admin.getSpecialShop();
 
-        // Packs listed in the Special Shop cannot appear here.
         const specialShopPackIds = new Set(
             (specialShop.items || []).map(item => item.packId)
         );
@@ -79,7 +78,7 @@ module.exports = {
                 '🌼 **MOSSBOT CARD SHOP** 🌼\n\n' +
                 'Choose a pack, then press **Purchase Pack**.\n\n' +
                 '📦 Purchased packs are added to your **/inventory**.\n' +
-                'Open them whenever you are ready!\n\n' +
+                'You can purchase as many packs as you want!\n\n' +
                 '⏳ This shop expires after 2 minutes.',
             components: [selectRow, buttonRow],
             ephemeral: true
@@ -88,7 +87,7 @@ module.exports = {
         const message = await interaction.fetchReply();
 
         let selectedPackId = null;
-        let purchased = false;
+        let purchaseInProgress = false;
 
         const collector = message.createMessageComponentCollector({
             time: 120000
@@ -102,9 +101,9 @@ module.exports = {
                 });
             }
 
-            if (purchased) {
+            if (purchaseInProgress) {
                 return button.reply({
-                    content: 'You have already purchased a pack in this shop!',
+                    content: 'Your purchase is already being processed!',
                     ephemeral: true
                 });
             }
@@ -144,6 +143,8 @@ module.exports = {
                 });
             }
 
+            purchaseInProgress = true;
+
             await button.deferUpdate();
 
             try {
@@ -164,12 +165,15 @@ module.exports = {
                     !Array.isArray(currentPack.odds) ||
                     currentPack.odds.length === 0
                 ) {
-                    collector.stop();
+                    selectedPackId = null;
 
-                    return message.edit({
-                        content: 'That pack is no longer available in this shop!',
-                        components: []
+                    await message.edit({
+                        content:
+                            'That pack is no longer available. Please select another pack.',
+                        components: [selectRow, buttonRow]
                     });
+
+                    return;
                 }
 
                 if (
@@ -179,25 +183,27 @@ module.exports = {
                     currentPack.amount < 1 ||
                     currentPack.amount > 20
                 ) {
-                    collector.stop();
-
-                    return message.edit({
-                        content: 'That pack has invalid settings. Please contact an administrator.',
-                        components: []
+                    await message.edit({
+                        content:
+                            'That pack has invalid settings. Please contact an administrator.',
+                        components: [selectRow, buttonRow]
                     });
+
+                    return;
                 }
 
                 const user = economy.getUser(interaction.user.id);
 
                 if (user.coins < currentPack.price) {
-                    collector.stop();
-
-                    return message.edit({
+                    await message.edit({
                         content:
                             `❌ You need **${currentPack.price.toLocaleString()} MossCoins**!\n` +
-                            `You currently have **${user.coins.toLocaleString()} MossCoins**.`,
-                        components: []
+                            `You currently have **${user.coins.toLocaleString()} MossCoins**.\n\n` +
+                            'You can select another pack or try again later.',
+                        components: [selectRow, buttonRow]
                     });
+
+                    return;
                 }
 
                 const packInstance = packSystem.createPackInstance(
@@ -214,44 +220,47 @@ module.exports = {
                     -currentPack.price
                 );
 
-                purchased = true;
-                collector.stop();
+                const purchasedPackName = currentPack.name;
+                const purchasedPackPrice = currentPack.price;
+
+                selectedPackId = null;
 
                 await interaction.channel.send({
                     content:
-                        `📦 **${interaction.user.username}** purchased **${currentPack.name}**!\n` +
-                        `🪙 Spent: **${currentPack.price.toLocaleString()} MossCoins**\n\n` +
+                        `📦 **${interaction.user.username}** purchased **${purchasedPackName}**!\n` +
+                        `🪙 Spent: **${purchasedPackPrice.toLocaleString()} MossCoins**\n\n` +
                         'Their unopened pack is waiting in **/inventory**!'
                 });
 
                 await message.edit({
                     content:
-                        `✅ You purchased **${currentPack.name}**!\n\n` +
-                        '📦 Your unopened pack has been added to **/inventory**.',
-                    components: []
+                        `✅ You purchased **${purchasedPackName}**!\n` +
+                        `🪙 Spent: **${purchasedPackPrice.toLocaleString()} MossCoins**\n\n` +
+                        '📦 Your unopened pack has been added to **/inventory**!\n\n' +
+                        '**Want another?** Select a pack below and purchase again!',
+                    components: [selectRow, buttonRow]
                 });
 
             } catch (error) {
                 console.error('Shop purchase error:', error);
 
-                collector.stop();
-
                 await message.edit({
                     content:
                         '❌ Something went wrong while purchasing this pack.\n' +
-                        'Please contact an administrator.',
-                    components: []
+                        'Please try again or contact an administrator.',
+                    components: [selectRow, buttonRow]
                 }).catch(() => {});
+
+            } finally {
+                purchaseInProgress = false;
             }
         });
 
         collector.on('end', async () => {
-            if (!purchased) {
-                await message.edit({
-                    content: '⏳ The Card Shop session has expired.',
-                    components: []
-                }).catch(() => {});
-            }
+            await message.edit({
+                content: '⏳ The Card Shop session has expired.',
+                components: []
+            }).catch(() => {});
         });
     }
 };
