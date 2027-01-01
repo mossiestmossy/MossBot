@@ -41,6 +41,7 @@ module.exports = {
                     '`/specialshop` — Browse the Special Shop.\n' +
                     '`/inventory` — View your unopened packs and gifts.\n' +
                     '`/collection` — View your card collection.\n' +
+                    '`/cardopedia` — Explore every card in MossBot, filter by ownership and discover facts about cards you own!\n' +
                     '`/display` — Show off a card you own.\n' +
                     '`/sell` — Sell cards for 80% of their current market value.\n' +
                     '`/trade` — Trade cards, packs and MossCoins with another player.\n\n' +
@@ -76,13 +77,10 @@ module.exports = {
                 value:
                     '**🟢 Common — 100 MossCoins**\n' +
                     '2 cards per pack. 100% Normal.\n\n' +
-
                     '**🔵 Rare — 250 MossCoins**\n' +
                     '3 cards per pack. 95% Normal, 5% Mains.\n\n' +
-
                     '**🟣 Main — 500 MossCoins**\n' +
                     '5 cards per pack. 100% Mains.\n\n' +
-
                     '**🟡 God — 1,000 MossCoins**\n' +
                     '4 cards per pack. 49% Normal, 49% Mains, 2% Lethals.'
             })
