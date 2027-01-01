@@ -1,171 +1,205 @@
 
-const fs = require('fs');
-const path = require('path');
-const {
-    SlashCommandBuilder,
-    EmbedBuilder,
-    ActionRowBuilder,
-    StringSelectMenuBuilder
-} = require('discord.js');
-
-const CHANGELOG_PATH = path.join(__dirname, '..', 'data', 'changelogs.json');
-
-function loadChangelogs() {
-    const file = fs.readFileSync(CHANGELOG_PATH, 'utf8');
-    const data = JSON.parse(file);
-
-    if (!Array.isArray(data.updates)) {
-        throw new Error('The changelogs.json file must contain an updates array.');
+{
+  "updates": [
+    {
+      "version": "Beta 1",
+      "title": "Fun Commands!",
+      "summary": "The beginning of MossBot! This beta introduced MossBot's original fun commands and personality.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced MossBot's original fun commands.",
+            "Added /mossysays.",
+            "Added /millssays.",
+            "Added /mossyrate.",
+            "Added /ohmygoodness."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "Beta 2",
+      "title": "Introduction of Cards!",
+      "summary": "Cards arrived in MossBot, introducing the beginning of the card collecting system.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced the card database.",
+            "Added card collecting and card categories.",
+            "Introduced card packs and pack opening.",
+            "Added the MossCoin economy.",
+            "Introduced /collection.",
+            "Introduced /shop.",
+            "Added the daily reward system.",
+            "Added /givecard.",
+            "Added /givemoney."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.0.0",
+      "title": "Trading & Administration",
+      "summary": "A major update introducing player trading and MossBot's administration system.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced the card trading system.",
+            "Players can trade cards with each other.",
+            "Added trade invitations and confirmations.",
+            "Introduced the Admin Panel.",
+            "Added administrative card and pack management.",
+            "Introduced /help."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.1.0",
+      "title": "The Card Market",
+      "summary": "The card economy gets a major expansion with stocks, market values, selling and the Card Shop.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced the card stock market.",
+            "Added /stocks to check card values and ownership.",
+            "Added /sell to sell cards for MossCoins.",
+            "Introduced the Card Shop for purchasing individual cards.",
+            "Added market values influenced by card rarity and global ownership.",
+            "Added Card Shop management to the Admin Panel.",
+            "Added MossCoins to player trading."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.2.1",
+      "title": "Daily Shop",
+      "summary": "A rotating shop arrives, giving players a new selection of cards to purchase every day.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced the Daily Shop.",
+            "The shop offers six cards each day.",
+            "Daily stock is limited and varies between cards.",
+            "Daily Shop prices are 20% higher than current market value.",
+            "The shop refreshes at midnight UTC.",
+            "Added Daily Shop announcements.",
+            "Added Daily Shop management to the Admin Panel."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.2.2",
+      "title": "Weekly Rewards",
+      "summary": "A weekly reward schedule gives players something new to claim throughout the week.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced /weekly.",
+            "Added a rotating weekly reward schedule.",
+            "Players can receive MossCoins or cards depending on the day.",
+            "Added weekly reward announcements.",
+            "Added reward schedule management to the Admin Panel.",
+            "The weekly schedule is shared across all servers."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.3.0",
+      "title": "Special Shop",
+      "summary": "The Special Shop introduces custom packs with unique card pools, prices and odds.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced the Special Shop.",
+            "Added support for custom special packs.",
+            "Administrators can configure pack prices and card odds.",
+            "Added special pack announcements.",
+            "Special Shop packs are separate from regular shop packs.",
+            "Added Special Shop management to the Admin Panel."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.4.0",
+      "title": "Inventory, Pack Overhaul & Gifts",
+      "summary": "A major overhaul of how packs are purchased, stored and opened, alongside the introduction of gifts.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced /inventory.",
+            "Purchased packs are stored unopened in the player's inventory.",
+            "Players can choose when to open their packs.",
+            "Introduced the gift system.",
+            "Added gift claiming.",
+            "Added gift templates and delivery management.",
+            "Administrators can send gifts to individual players, entire servers or everyone.",
+            "Added gift delivery tracking and retry support."
+          ]
+        },
+        {
+          "name": "Pack Improvements",
+          "items": [
+            "Overhauled pack purchasing and opening.",
+            "Improved pack inventory handling.",
+            "Allowed multiple purchases in one shop session.",
+            "Kept Special Shop packs separate from regular shop packs."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.5.0",
+      "title": "Cardopedia & Changelog",
+      "summary": "MossBot gains a card encyclopedia and an official update history.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced /cardopedia.",
+            "Browse every card in MossBot's database.",
+            "Filter cards by All, Owned or Unowned.",
+            "Discover facts about cards you own.",
+            "Unowned cards remain locked until collected.",
+            "Added multiple facts per card.",
+            "Introduced /changelog.",
+            "Browse MossBot's update history by version."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "V1.5.1",
+      "title": "Card Binder",
+      "summary": "Cardopedia is replaced with a visual collectible binder, giving players a new way to browse their card collection.",
+      "sections": [
+        {
+          "name": "New Features",
+          "items": [
+            "Introduced /binder.",
+            "Replaced Cardopedia with a visual card binder.",
+            "Organised cards into Normal, Mains, Lethals and Special sections.",
+            "Added category-themed page backgrounds.",
+            "Added two-page spreads with 24 card slots.",
+            "Owned cards display their card artwork.",
+            "Unowned cards display unowned.png.",
+            "Added section selection buttons and page navigation.",
+            "Card positions remain fixed, even when cards are unowned."
+          ]
+        }
+      ]
     }
-
-    return data.updates;
+  ]
 }
-
-function createUpdateEmbed(update) {
-    const embed = new EmbedBuilder()
-        .setColor(0x8DBF91)
-        .setTitle(`🌿 ${update.version} — ${update.title}`)
-        .setDescription(update.summary || 'No summary available.')
-        .setFooter({ text: 'MossBot • Update History' });
-
-    for (const section of update.sections || []) {
-        const items = (section.items || [])
-            .map(item => `• ${item}`)
-            .join('\n');
-
-        if (!items) continue;
-
-        // Discord embed fields have a 1024-character limit.
-        const chunks = [];
-        let current = '';
-
-        for (const line of items.split('\n')) {
-            if ((current + '\n' + line).length > 1000) {
-                chunks.push(current);
-                current = line;
-            } else {
-                current += (current ? '\n' : '') + line;
-            }
-        }
-
-        if (current) chunks.push(current);
-
-        chunks.forEach((chunk, index) => {
-            embed.addFields({
-                name: index === 0
-                    ? section.name
-                    : `${section.name} (continued)`,
-                value: chunk
-            });
-        });
-    }
-
-    return embed;
-}
-
-module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('changelog')
-        .setDescription('Browse MossBot updates and their full changelogs!'),
-
-    async execute(interaction) {
-        let updates;
-
-        try {
-            updates = loadChangelogs();
-        } catch (error) {
-            console.error('Failed to load changelogs:', error);
-
-            return interaction.reply({
-                content: 'I couldn’t load the changelog. Please check the changelogs.json file.',
-                ephemeral: true
-            });
-        }
-
-        if (updates.length === 0) {
-            return interaction.reply({
-                content: 'There are no updates in the changelog yet!',
-                ephemeral: true
-            });
-        }
-
-        if (updates.length > 25) {
-            return interaction.reply({
-                content: 'There are too many updates to display in the dropdown!',
-                ephemeral: true
-            });
-        }
-
-        const menu = new StringSelectMenuBuilder()
-            .setCustomId('changelog_select')
-            .setPlaceholder('Choose an update to view...')
-            .addOptions(
-                updates.map((update, index) => ({
-                    label: `${update.version} — ${update.title}`.slice(0, 100),
-                    description: (update.summary || 'View this update').slice(0, 100),
-                    value: String(index)
-                }))
-            );
-
-        const row = new ActionRowBuilder()
-            .addComponents(menu);
-
-        const response = await interaction.reply({
-            embeds: [
-                new EmbedBuilder()
-                    .setColor(0x8DBF91)
-                    .setTitle('🌿 MossBot Changelog')
-                    .setDescription(
-                        'Welcome to the MossBot update history!\n\n' +
-                        'Choose an update from the dropdown below to see everything included in that release.'
-                    )
-                    .addFields({
-                        name: '📜 Available Updates',
-                        value: updates.map(update =>
-                            `• **${update.version}** — ${update.title}`
-                        ).join('\n')
-                    })
-                    .setFooter({ text: 'MossBot • Update History' })
-            ],
-            components: [row],
-            ephemeral: true,
-            fetchReply: true
-        });
-
-        const collector = response.createMessageComponentCollector({
-            time: 180000,
-            filter: i =>
-                i.customId === 'changelog_select' &&
-                i.user.id === interaction.user.id
-        });
-
-        collector.on('collect', async i => {
-            const index = Number(i.values[0]);
-            const selectedUpdate = updates[index];
-
-            if (!selectedUpdate) {
-                return i.reply({
-                    content: 'That update could not be found.',
-                    ephemeral: true
-                });
-            }
-
-            await i.update({
-                embeds: [createUpdateEmbed(selectedUpdate)],
-                components: [row]
-            });
-        });
-
-        collector.on('end', async () => {
-            const disabledMenu = StringSelectMenuBuilder.from(menu)
-                .setDisabled(true);
-
-            const disabledRow = new ActionRowBuilder()
-                .addComponents(disabledMenu);
-
-            await interaction.editReply({
-                components: [disabledRow]
-            }).catch(() => {});
-        });
-    }
-};

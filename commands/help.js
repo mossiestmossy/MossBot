@@ -38,7 +38,7 @@ module.exports = {
                 name: '🎴 CARD COLLECTION',
                 value:
                     '`/collection` — View your card collection.\n' +
-                    '`/cardopedia` — Explore every card, filter by ownership and discover facts about cards you own!\n' +
+                    '`/binder` — View your cards in a visual collectible binder.\n' +
                     '`/display` — Show off a card you own.\n' +
                     '`/inventory` — View your unopened packs and gifts.\n\n' +
                     '**Inventory:**\n' +
