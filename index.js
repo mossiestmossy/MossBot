@@ -72,7 +72,7 @@ const TOON_FACTS = [
   }
 ];
 
-// Load command files
+// Load command files.
 client.commands = new Map();
 
 const commandsPath = path.join(__dirname, 'commands');
@@ -94,54 +94,60 @@ for (const file of commandFiles) {
 
 console.log(`Loaded ${client.commands.size} commands!`);
 
-// Register slash commands globally
-async function registerCommands() {
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
+const commandData = [...client.commands.values()]
+  .map(command => command.data.toJSON());
 
-  const commandData = [...client.commands.values()]
-    .map(command => command.data.toJSON());
+const rest = new REST({ version: '10' }).setToken(TOKEN);
 
-  await rest.put(
-    Routes.applicationCommands(CLIENT_ID),
-    { body: commandData }
-  );
+// Register commands directly to one server.
+async function syncGuildCommands(guildId) {
+  try {
+    await rest.put(
+      Routes.applicationGuildCommands(CLIENT_ID, guildId),
+      { body: commandData }
+    );
 
-  console.log('Global slash commands registered!');
+    console.log(`Successfully synced commands to server ${guildId}.`);
+    return true;
+  } catch (error) {
+    console.error(
+      `Could not sync commands to server ${guildId}:`,
+      error.message
+    );
+    return false;
+  }
 }
 
-// Clear old server-specific commands from every server.
-// MossBot uses global commands, so old guild commands can
-// override or hide the current global command list.
-async function clearOldGuildCommands() {
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
+// Remove global commands and sync every server individually.
+async function syncAllCommands() {
+  console.log('Starting command synchronisation...');
+
+  try {
+    await rest.put(
+      Routes.applicationCommands(CLIENT_ID),
+      { body: [] }
+    );
+
+    console.log('Old global commands cleared.');
+  } catch (error) {
+    console.error('Could not clear global commands:', error.message);
+  }
 
   const guildIds = [...client.guilds.cache.keys()];
 
   if (guildIds.length === 0) {
-    console.log('No servers found for old command cleanup.');
+    console.log('No servers found to synchronise.');
     return;
   }
 
   for (const guildId of guildIds) {
-    try {
-      await rest.put(
-        Routes.applicationGuildCommands(CLIENT_ID, guildId),
-        { body: [] }
-      );
-
-      console.log(`Cleared old server-specific commands for ${guildId}.`);
-    } catch (error) {
-      console.error(
-        `Could not clear server-specific commands for ${guildId}:`,
-        error.message
-      );
-    }
+    await syncGuildCommands(guildId);
   }
 
-  console.log('Server-specific command cleanup finished!');
+  console.log('Command synchronisation finished!');
 }
 
-// Get announcement dates for each server
+// Get announcement dates for each server.
 function getAnnouncementDates() {
   fs.mkdirSync(dataFolder, { recursive: true });
 
@@ -161,7 +167,7 @@ function getAnnouncementDates() {
   }
 }
 
-// Save announcement date for one server
+// Save announcement date for one server.
 function saveAnnouncementDate(guildId, date) {
   fs.mkdirSync(dataFolder, { recursive: true });
 
@@ -179,7 +185,7 @@ function saveAnnouncementDate(guildId, date) {
   fs.renameSync(temporaryFile, announcementDateFile);
 }
 
-// Get the Unix timestamp for midnight UTC on the shop date
+// Get the Unix timestamp for midnight UTC on the shop date.
 function getMidnightTimestamp(dateString) {
   const date = new Date(`${dateString}T00:00:00.000Z`);
 
@@ -196,14 +202,14 @@ function getMidnightTimestamp(dateString) {
   return Math.floor(date.getTime() / 1000);
 }
 
-// Choose one random Toon fact for today's announcement
+// Choose one random Toon fact for today's announcement.
 function getRandomToonFact() {
   return TOON_FACTS[
     Math.floor(Math.random() * TOON_FACTS.length)
   ];
 }
 
-// Build the combined daily announcement
+// Build the combined daily announcement.
 function buildDailyAnnouncement() {
   const shop = dailyshop.getShop();
 
@@ -266,7 +272,7 @@ function buildDailyAnnouncement() {
   };
 }
 
-// Send the combined daily announcement to every configured server
+// Send the combined daily announcement to every configured server.
 async function announceDailyShop() {
   if (announcementRunning) return;
 
@@ -300,7 +306,6 @@ async function announceDailyShop() {
       return;
     }
 
-    // Build once so every server receives the same daily fact and reward.
     const announcement = buildDailyAnnouncement();
 
     for (const guildId of guildsToAnnounce) {
@@ -332,11 +337,10 @@ async function announceDailyShop() {
   }
 }
 
-// Handle interactions
+// Handle interactions.
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isModalSubmit()) {
-      // Money trading modal
       if (interaction.customId.startsWith('trade_money_modal_')) {
         const tradeCommand = client.commands.get('trade');
 
@@ -352,7 +356,6 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
 
-      // Admin panel modals
       const adminCommand = client.commands.get('admin');
 
       if (adminCommand?.handleModal) {
@@ -367,7 +370,6 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // Handle autocomplete
     if (interaction.isAutocomplete()) {
       const command = client.commands.get(interaction.commandName);
 
@@ -386,7 +388,6 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    // Handle slash commands
     if (!interaction.isChatInputCommand()) return;
 
     const command = client.commands.get(interaction.commandName);
@@ -415,7 +416,13 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-// Start bot
+// Automatically sync commands when MossBot joins a new server.
+client.on(Events.GuildCreate, async guild => {
+  console.log(`Joined ${guild.name}. Syncing commands...`);
+  await syncGuildCommands(guild.id);
+});
+
+// Start bot.
 client.once(Events.ClientReady, async () => {
   console.log(`MossBot is online as ${client.user.tag}!`);
 
@@ -431,17 +438,10 @@ client.once(Events.ClientReady, async () => {
 
   console.log('MossBot status set!');
 
-  try {
-    await registerCommands();
-    await clearOldGuildCommands();
-  } catch (error) {
-    console.error('Command registration or cleanup failed:', error);
-  }
+  await syncAllCommands();
 
-  // Try the daily update immediately
   await announceDailyShop();
 
-  // Check every minute for a new UTC Daily Shop
   setInterval(announceDailyShop, 60 * 1000);
 });
 

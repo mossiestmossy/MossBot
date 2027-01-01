@@ -21,10 +21,10 @@ module.exports = {
             .addFields({
                 name: '🪙 ECONOMY',
                 value:
-                    '`/daily` — Claim 200 MossCoins every day. Resets at midnight UTC+0.\n' +
+                    '`/daily` — Claim 200 MossCoins every day. Resets at midnight UTC.\n' +
                     '`/weekly` — View and claim your scheduled weekly reward.\n' +
                     '`/balance` — Check your MossCoin balance.\n\n' +
-                    '• Weekly rewards can be MossCoins or cards.\n' +
+                    '**Weekly Rewards:**\n' +
                     '• Sunday, Monday and Tuesday: 50–200 MossCoins.\n' +
                     '• Wednesday: Random Normal or Main card.\n' +
                     '• Thursday and Friday: 100–300 MossCoins.\n' +
@@ -37,39 +37,39 @@ module.exports = {
             .addFields({
                 name: '🎴 CARD COLLECTION',
                 value:
-                    '`/shop` — Browse and buy standard card packs.\n' +
-                    '`/specialshop` — Browse the Special Shop.\n' +
-                    '`/inventory` — View your unopened packs and gifts.\n' +
                     '`/collection` — View your card collection.\n' +
-                    '`/cardopedia` — Explore every card in MossBot, filter by ownership and discover facts about cards you own!\n' +
+                    '`/cardopedia` — Explore every card, filter by ownership and discover facts about cards you own!\n' +
                     '`/display` — Show off a card you own.\n' +
-                    '`/sell` — Sell cards for 80% of their current market value.\n' +
-                    '`/trade` — Trade cards, packs and MossCoins with another player.\n\n' +
+                    '`/inventory` — View your unopened packs and gifts.\n\n' +
                     '**Inventory:**\n' +
-                    '• Open packs to receive their cards.\n' +
+                    '• Open packs whenever you want.\n' +
                     '• Claim gifts to receive everything inside them.\n' +
                     '• Gifts can contain cards, packs and MossCoins.'
             })
 
             .addFields({
-                name: '🛍️ DAILY SHOP',
+                name: '🛍️ SHOPS',
                 value:
-                    '`/dailyshop` — Browse and buy the six cards available each day.\n' +
+                    '`/shop` — Browse and buy standard card packs.\n' +
+                    '`/specialshop` — Browse and buy special packs.\n' +
+                    '`/cardshop` — Browse and buy individual cards.\n' +
+                    '`/dailyshop` — Browse and buy the six cards available each day.\n\n' +
+                    '**Daily Shop information:**\n' +
                     '• Each card has limited stock.\n' +
                     '• Prices are 20% higher than current market value.\n' +
-                    '• The shop refreshes at midnight UTC+0.'
+                    '• The shop refreshes at midnight UTC.'
             })
 
             .addFields({
                 name: '📈 CARD MARKET',
                 value:
-                    '`/cardshop` — Browse and buy individual cards.\n' +
-                    '`/stocks` — Check card values and global ownership.\n\n' +
+                    '`/stocks` — Check card values and global ownership.\n' +
+                    '`/sell` — Sell cards for 80% of their current market value.\n' +
+                    '`/trade` — Trade cards, packs and MossCoins with another player.\n\n' +
                     '**Market information:**\n' +
                     '• Card values are determined by rarity and global ownership.\n' +
                     '• Lower supply generally means higher market value.\n' +
-                    '• Higher supply generally means lower market value.\n' +
-                    '• Selling a card pays 80% of its current market value.'
+                    '• Higher supply generally means lower market value.'
             })
 
             .addFields({
@@ -86,11 +86,9 @@ module.exports = {
             })
 
             .addFields({
-                name: '📢 ANNOUNCEMENTS',
+                name: '📜 UPDATE HISTORY',
                 value:
-                    '• Every day at midnight UTC+0, MossBot announces the Daily Shop, today’s Weekly Reward, a `/daily` reminder and a random Toon fact with a source.\n' +
-                    '• Newly added Special Shop packs are automatically announced, including their price, cards per pack and individual card odds.\n' +
-                    '• Global announcements can be sent by administrators to every server with a configured announcement channel.'
+                    '`/changelog` — Browse MossBot updates and view the full changelog for each version!'
             })
 
             .addFields({
@@ -103,20 +101,10 @@ module.exports = {
             })
 
             .addFields({
-                name: '🔒 ADMIN FEATURES',
+                name: '📢 ANNOUNCEMENTS',
                 value:
-                    '`/admin` — Open the administration panel.\n' +
-                    '• Manage cards, packs and pack odds.\n' +
-                    '• Manage Card Shop and Daily Shop settings.\n' +
-                    '• Configure announcement channels.\n' +
-                    '• Send global announcements.\n' +
-                    '• Edit Weekly Rewards.\n' +
-                    '• Manage Special Shop packs and gift templates.\n' +
-                    '• Deliver gifts to individual players, servers or everyone.\n' +
-                    '• Retry failed gift deliveries.\n\n' +
-                    '`/givemoney` — Give someone MossCoins.\n' +
-                    '`/givecard` — Give someone a card.\n\n' +
-                    '*Administrator permissions required.*'
+                    '• Daily announcements include the Daily Shop, Weekly Reward, a daily reminder and a random Toon fact.\n' +
+                    '• Newly added Special Shop packs can be announced automatically.'
             })
 
             .addFields({
@@ -126,10 +114,9 @@ module.exports = {
                     '• Duplicate cards are possible.\n' +
                     '• Card categories include Normal, Mains, Lethals and Special.\n' +
                     '• Rare is a pack type, not a card category.\n' +
-                    '• Special Shop packs are managed by administrators.\n' +
-                    '• Card Shop listings and base prices are managed by administrators.\n' +
-                    '• Daily Shop stock refreshes at midnight UTC+0.\n' +
-                    '• Weekly Rewards are shared across all servers.'
+                    '• Special Shop packs are separate from regular Shop packs.\n' +
+                    '• Weekly Rewards are shared across all servers.\n\n' +
+                    '*Administrators have access to additional management tools.*'
             })
 
             .setFooter({
