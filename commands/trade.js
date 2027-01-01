@@ -13,12 +13,13 @@ const {
 
 const economy = require('../utils/economy');
 const cardSystem = require('../utils/cards');
+const packInventory = require('../utils/packinventory');
 
 const activeTrades = new Set();
 const tradeSessions = new Map();
 const PAGE_SIZE = 25;
 
-function getCardOptions(userId) {
+function getAssetOptions(userId) {
     const user = economy.getUser(userId);
     const options = [];
 
@@ -29,10 +30,18 @@ function getCardOptions(userId) {
         for (let i = 1; i <= amount; i++) {
             options.push({
                 label: `${name} ×${i}`.slice(0, 100),
-                value: `${card.id}::${i}`,
+                value: `card::${card.id}::${i}`,
                 description: `${card.category.toUpperCase()} — ${amount} owned`
             });
         }
+    }
+
+    for (const pack of packInventory.getPacks(userId)) {
+        options.push({
+            label: `📦 ${pack.name || pack.packId}`.slice(0, 100),
+            value: `pack::${pack.id}`,
+            description: `${pack.amount} cards inside`
+        });
     }
 
     return options;
@@ -53,38 +62,61 @@ function getPage(options, page) {
 }
 
 function parseOffer(values) {
-    const selected = {};
+    const cards = {};
+    const packs = [];
 
     for (const value of values) {
-        const separator = value.lastIndexOf('::');
+        if (value.startsWith('pack::')) {
+            packs.push(value.slice('pack::'.length));
+            continue;
+        }
+
+        if (!value.startsWith('card::')) continue;
+
+        const cardValue = value.slice('card::'.length);
+        const separator = cardValue.lastIndexOf('::');
+
         if (separator === -1) continue;
 
-        const cardId = value.substring(0, separator);
-        const amount = Number(value.substring(separator + 2));
+        const cardId = cardValue.substring(0, separator);
+        const amount = Number(cardValue.substring(separator + 2));
 
         if (!Number.isInteger(amount) || amount < 1) continue;
 
-        selected[cardId] = Math.max(
-            selected[cardId] || 0,
-            amount
-        );
+        cards[cardId] = Math.max(cards[cardId] || 0, amount);
     }
 
-    return Object.entries(selected).map(([cardName, amount]) => ({
-        cardName,
-        amount
-    }));
+    return {
+        cards: Object.entries(cards).map(([cardName, amount]) => ({
+            cardName,
+            amount
+        })),
+        packs
+    };
 }
 
 function describeOffer(offer, coins) {
-    const lines = offer.map(card => {
+    const lines = [];
+
+    for (const card of offer.cards) {
         const info = cardSystem.getCardById(card.cardName);
         const name = info
             ? info.displayName || info.name
             : card.cardName;
 
-        return `• **${name}** ×${card.amount}`;
-    });
+        lines.push(`• 🃏 **${name}** ×${card.amount}`);
+    }
+
+    for (const packId of offer.packs) {
+        const pack = packInventory.getPack(
+            offer.ownerId,
+            packId
+        );
+
+        lines.push(
+            `• 📦 **${pack?.name || 'Unopened Pack'}**`
+        );
+    }
 
     if (coins > 0) {
         lines.push(`• 🪙 **${coins.toLocaleString()} MossCoins**`);
@@ -102,22 +134,29 @@ function describeOffer(offer, coins) {
 function createTradeEmbed(trade) {
     return new EmbedBuilder()
         .setColor(0x79BFA1)
-        .setTitle('🌼 MOSSBOT CARD & COIN TRADE')
+        .setTitle('🌼 MOSSBOT CARD & PACK TRADE')
         .setDescription(
-            'Choose cards using your own dropdown menu.\n' +
-            'Use Previous and Next to browse your card pages.\n' +
+            'Choose cards and unopened packs using your own dropdown menu.\n' +
+            'Use Previous and Next to browse your items.\n' +
             'Press Set Coins to enter your MossCoin offer.\n\n' +
+            'Gifts cannot be traded.\n' +
             'Both players must confirm before the trade completes.'
         )
         .addFields(
             {
                 name: `${trade.user1Name}'s Offer`,
-                value: describeOffer(trade.offer1, trade.coins1),
+                value: describeOffer(
+                    { ...trade.offer1, ownerId: trade.user1 },
+                    trade.coins1
+                ),
                 inline: true
             },
             {
                 name: `${trade.user2Name}'s Offer`,
-                value: describeOffer(trade.offer2, trade.coins2),
+                value: describeOffer(
+                    { ...trade.offer2, ownerId: trade.user2 },
+                    trade.coins2
+                ),
                 inline: true
             },
             {
@@ -143,7 +182,7 @@ function createPlayerComponents(trade, playerNumber) {
         ? trade.selected1
         : trade.selected2;
 
-    const allOptions = getCardOptions(userId);
+    const allOptions = getAssetOptions(userId);
     const result = getPage(allOptions, page);
 
     if (playerNumber === 1) {
@@ -159,7 +198,7 @@ function createPlayerComponents(trade, playerNumber) {
             new ActionRowBuilder().addComponents(
                 new StringSelectMenuBuilder()
                     .setCustomId(`trade_offer${playerNumber}`)
-                    .setPlaceholder(`${userName}: Choose your cards`)
+                    .setPlaceholder(`${userName}: Choose cards and packs`)
                     .setMinValues(0)
                     .setMaxValues(result.options.length)
                     .addOptions(
@@ -276,7 +315,7 @@ async function handleTradeModal(interaction) {
         return true;
     }
 
-    const { trade, message } = session;
+    const { trade } = session;
     const expectedUser = playerNumber === 1
         ? trade.user1
         : trade.user2;
@@ -289,7 +328,9 @@ async function handleTradeModal(interaction) {
         return true;
     }
 
-    const rawAmount = interaction.fields.getTextInputValue('coin_amount').trim();
+    const rawAmount = interaction.fields
+        .getTextInputValue('coin_amount')
+        .trim();
 
     if (!/^\d+$/.test(rawAmount)) {
         await interaction.reply({
@@ -336,10 +377,81 @@ async function handleTradeModal(interaction) {
     return true;
 }
 
+function exchangePacks(trade) {
+    const packs1 = trade.offer1.packs;
+    const packs2 = trade.offer2.packs;
+
+    if (
+        !packInventory.hasPacks(trade.user1, packs1) ||
+        !packInventory.hasPacks(trade.user2, packs2)
+    ) {
+        throw new Error('One or more players no longer own their selected packs.');
+    }
+
+    let moved1 = false;
+    let moved2 = false;
+
+    try {
+        if (packs1.length > 0) {
+            packInventory.transferPacks(
+                trade.user1,
+                trade.user2,
+                packs1
+            );
+            moved1 = true;
+        }
+
+        if (packs2.length > 0) {
+            packInventory.transferPacks(
+                trade.user2,
+                trade.user1,
+                packs2
+            );
+            moved2 = true;
+        }
+    } catch (error) {
+        if (moved2) {
+            packInventory.transferPacks(
+                trade.user1,
+                trade.user2,
+                packs2
+            );
+        }
+
+        if (moved1) {
+            packInventory.transferPacks(
+                trade.user2,
+                trade.user1,
+                packs1
+            );
+        }
+
+        throw error;
+    }
+}
+
+function rollbackPacks(trade) {
+    if (trade.offer2.packs.length > 0) {
+        packInventory.transferPacks(
+            trade.user1,
+            trade.user2,
+            trade.offer2.packs
+        );
+    }
+
+    if (trade.offer1.packs.length > 0) {
+        packInventory.transferPacks(
+            trade.user2,
+            trade.user1,
+            trade.offer1.packs
+        );
+    }
+}
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('trade')
-        .setDescription('Trade cards and MossCoins with another player.')
+        .setDescription('Trade cards, unopened packs and MossCoins.')
         .addUserOption(option =>
             option
                 .setName('user')
@@ -439,8 +551,9 @@ module.exports = {
                 user2Name: target.username,
                 messageId: inviteMessage.id,
 
-                offer1: [],
-                offer2: [],
+                offer1: { cards: [], packs: [] },
+                offer2: { cards: [], packs: [] },
+
                 selected1: [],
                 selected2: [],
 
@@ -536,7 +649,7 @@ module.exports = {
 
                     if (button.user.id !== correctUser) {
                         return button.reply({
-                            content: 'You cannot edit the other player’s card offer!',
+                            content: 'You cannot edit the other player’s offer!',
                             ephemeral: true
                         });
                     }
@@ -546,7 +659,7 @@ module.exports = {
                         : trade.page2;
 
                     const currentOptions = getPage(
-                        getCardOptions(correctUser),
+                        getAssetOptions(correctUser),
                         currentPage
                     ).options;
 
@@ -565,12 +678,14 @@ module.exports = {
                         ...button.values
                     ];
 
+                    const parsed = parseOffer(newSelection);
+
                     if (playerNumber === 1) {
                         trade.selected1 = newSelection;
-                        trade.offer1 = parseOffer(newSelection);
+                        trade.offer1 = parsed;
                     } else {
                         trade.selected2 = newSelection;
-                        trade.offer2 = parseOffer(newSelection);
+                        trade.offer2 = parsed;
                     }
 
                     resetConfirmations(trade);
@@ -597,14 +712,19 @@ module.exports = {
                         });
                     }
 
-                    const offer1Exists =
-                        trade.offer1.length > 0 || trade.coins1 > 0;
-                    const offer2Exists =
-                        trade.offer2.length > 0 || trade.coins2 > 0;
+                    const hasOffer1 =
+                        trade.offer1.cards.length > 0 ||
+                        trade.offer1.packs.length > 0 ||
+                        trade.coins1 > 0;
 
-                    if (!offer1Exists || !offer2Exists) {
+                    const hasOffer2 =
+                        trade.offer2.cards.length > 0 ||
+                        trade.offer2.packs.length > 0 ||
+                        trade.coins2 > 0;
+
+                    if (!hasOffer1 || !hasOffer2) {
                         return button.reply({
-                            content: 'Both players must offer at least one card or some MossCoins!',
+                            content: 'Both players must offer at least one card, pack or MossCoin!',
                             ephemeral: true
                         });
                     }
@@ -616,36 +736,82 @@ module.exports = {
                     }
 
                     if (trade.confirm1 && trade.confirm2) {
-                        const success = economy.tradeAssets(
-                            trade.user1,
-                            trade.user2,
-                            trade.offer1,
-                            trade.offer2,
-                            trade.coins1,
-                            trade.coins2
-                        );
+                        let packsMoved = false;
 
-                        tradeCollector.stop(success ? 'completed' : 'invalid');
+                        try {
+                            exchangePacks(trade);
+                            packsMoved = true;
 
-                        if (!success) {
+                            const hasCardOrCoinOffers =
+                                trade.offer1.cards.length > 0 ||
+                                trade.offer2.cards.length > 0 ||
+                                trade.coins1 > 0 ||
+                                trade.coins2 > 0;
+
+                            let success = true;
+
+                            if (hasCardOrCoinOffers) {
+                                success = economy.tradeAssets(
+                                    trade.user1,
+                                    trade.user2,
+                                    trade.offer1.cards,
+                                    trade.offer2.cards,
+                                    trade.coins1,
+                                    trade.coins2
+                                );
+                            }
+
+                            if (!success) {
+                                if (packsMoved) rollbackPacks(trade);
+
+                                tradeCollector.stop('invalid');
+
+                                return button.update({
+                                    content:
+                                        '❌ Trade cancelled! One or both players no longer have the cards, packs or MossCoins they offered.',
+                                    embeds: [],
+                                    components: []
+                                });
+                            }
+
+                            tradeCollector.stop('completed');
+
                             return button.update({
                                 content:
-                                    '❌ Trade cancelled! One or both players no longer have the cards or MossCoins they offered.',
+                                    `🌼 **TRADE COMPLETED!**\n\n` +
+                                    `**${trade.user1Name} gave:**\n` +
+                                    `${describeOffer(
+                                        { ...trade.offer1, ownerId: trade.user2 },
+                                        trade.coins1
+                                    )}\n\n` +
+                                    `**${trade.user2Name} gave:**\n` +
+                                    `${describeOffer(
+                                        { ...trade.offer2, ownerId: trade.user1 },
+                                        trade.coins2
+                                    )}`,
+                                embeds: [],
+                                components: []
+                            });
+                        } catch (error) {
+                            console.error('Trade completion error:', error);
+
+                            if (packsMoved) {
+                                try {
+                                    rollbackPacks(trade);
+                                } catch (rollbackError) {
+                                    console.error('Pack rollback error:', rollbackError);
+                                }
+                            }
+
+                            tradeCollector.stop('error');
+
+                            return button.update({
+                                content:
+                                    '❌ The trade could not be completed. No further changes should be made until the inventory has been checked.',
                                 embeds: [],
                                 components: []
                             });
                         }
-
-                        return button.update({
-                            content:
-                                `🌼 **TRADE COMPLETED!**\n\n` +
-                                `**${trade.user1Name} gave:**\n` +
-                                `${describeOffer(trade.offer1, trade.coins1)}\n\n` +
-                                `**${trade.user2Name} gave:**\n` +
-                                `${describeOffer(trade.offer2, trade.coins2)}`,
-                            embeds: [],
-                            components: []
-                        });
                     }
 
                     return button.update({

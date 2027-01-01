@@ -16,6 +16,7 @@ const announcements = require('../utils/announcements');
 const dailyshop = require('../utils/dailyshop');
 const cards = require('../utils/cards');
 const weekly = require('../utils/weeklyrewards');
+const gifts = require('../utils/gifts');
 
 const GREEN = 0x78A878;
 const PAGE_SIZE = 15;
@@ -65,6 +66,9 @@ function dashboard() {
                 button('admin_section_announcements', 'Announcements'),
                 button('admin_section_dailyshop', 'Daily Shop'),
                 button('admin_section_weekly', 'Weekly Rewards')
+            ),
+            row(
+                button('admin_section_gifts', 'Gift Manager', ButtonStyle.Success)
             )
         ]
     };
@@ -80,7 +84,8 @@ function section(sectionName, page = 0, guildId = null) {
         cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
         announcements: 'Manage announcements for this Discord server or send one global announcement to every configured server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
         dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.',
-        weekly: 'Customise the reward available for each day of the week. Rewards can be MossCoins or a card.'
+        weekly: 'Customise the reward available for each day of the week. Rewards can be MossCoins or a card.',
+        gifts: 'Create and manage gift templates.\n\nGifts can contain multiple different cards, packs and MossCoins. Templates can be edited or deleted without changing gifts already delivered to players.'
     };
 
     const titles = {
@@ -92,7 +97,8 @@ function section(sectionName, page = 0, guildId = null) {
         cardshop: '💳 Card Shop Manager',
         announcements: '📢 Announcements Manager',
         dailyshop: '🌿 Daily Shop Manager',
-        weekly: '🎁 Weekly Rewards Manager'
+        weekly: '🎁 Weekly Rewards Manager',
+        gifts: '🎁 Gift Manager'
     };
 
     const embed = new EmbedBuilder()
@@ -253,6 +259,73 @@ function section(sectionName, page = 0, guildId = null) {
                 row(
                     button('admin_cardshop_previous', 'Previous Page', ButtonStyle.Secondary, page === 0),
                     button('admin_cardshop_next', 'Next Page', ButtonStyle.Secondary, page >= totalPages - 1)
+                )
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
+    }
+
+    if (sectionName === 'gifts') {
+        try {
+            const allGifts = gifts.getGifts();
+            const totalPages = Math.max(1, Math.ceil(allGifts.length / PAGE_SIZE));
+
+            page = Math.max(0, Math.min(page, totalPages - 1));
+
+            const pageGifts = allGifts.slice(
+                page * PAGE_SIZE,
+                page * PAGE_SIZE + PAGE_SIZE
+            );
+
+            const giftText = pageGifts.map(gift => {
+                const contents = gift.contents || {};
+
+                const cardCount = (contents.cards || []).reduce(
+                    (total, item) => total + item.amount,
+                    0
+                );
+
+                const packCount = (contents.packs || []).reduce(
+                    (total, item) => total + item.amount,
+                    0
+                );
+
+                const coins = contents.coins || 0;
+
+                return (
+                    `**${gift.name}**\n` +
+                    `ID: \`${gift.id}\`\n` +
+                    `Cards: ${cardCount} · Packs: ${packCount} · ` +
+                    `MossCoins: ${coins.toLocaleString()}`
+                );
+            }).join('\n\n');
+
+            embed.addFields(
+                {
+                    name: `Saved Gift Templates (${allGifts.length})`,
+                    value: giftText || 'No gift templates created yet.'
+                },
+                {
+                    name: 'Page',
+                    value: `${page + 1} of ${totalPages}`
+                }
+            );
+
+            components = [
+                row(
+                    button('admin_action_creategift', 'Create Gift', ButtonStyle.Success),
+                    button('admin_action_editgift', 'Edit Gift')
+                ),
+                row(
+                    button('admin_action_deletegift', 'Delete Gift', ButtonStyle.Danger)
+                ),
+                row(
+                    button('admin_gifts_previous', 'Previous Page', ButtonStyle.Secondary, page === 0),
+                    button('admin_gifts_next', 'Next Page', ButtonStyle.Secondary, page >= totalPages - 1)
                 )
             ];
         } catch (error) {
@@ -576,6 +649,26 @@ function getModal(action) {
             short('day', 'Day (Sunday to Saturday)'),
             short('type', 'Reward type: coins or card'),
             short('value', 'Coin amount or exact card ID')
+        ]),
+
+        creategift: () => makeModal('creategift', 'Create Gift Template', [
+            short('name', 'Gift name'),
+            paragraph(
+                'contents',
+                'Contents JSON: cards, packs and coins'
+            )
+        ]),
+
+        editgift: () => makeModal('editgift', 'Edit Gift Template', [
+            short('giftId', 'Existing gift template ID'),
+            paragraph(
+                'changes',
+                'JSON changes: name and/or contents'
+            )
+        ]),
+
+        deletegift: () => makeModal('deletegift', 'Delete Gift Template', [
+            short('giftId', 'Gift template ID')
         ])
     };
 
@@ -778,7 +871,6 @@ async function handleModal(interaction) {
                 const packId = getText(interaction, 'packId');
                 const price = getNumber(interaction, 'price');
 
-                // This only runs when the pack is successfully added for the first time.
                 admin.addSpecialShopPack(packId, price);
 
                 const pack = admin.getPacks().packs[packId];
@@ -909,6 +1001,51 @@ async function handleModal(interaction) {
                     throw new Error('Reward type must be coins or card.');
                 }
 
+                break;
+            }
+
+            case 'creategift': {
+                const created = gifts.createGift(
+                    getText(interaction, 'name'),
+                    getJSON(interaction, 'contents')
+                );
+
+                if (!created.success) {
+                    throw new Error('Invalid gift. Check its name and contents.');
+                }
+
+                result = `Created gift template **${created.gift.name}**.\nID: \`${created.gift.id}\``;
+                break;
+            }
+
+            case 'editgift': {
+                const updated = gifts.editGift(
+                    getText(interaction, 'giftId'),
+                    getJSON(interaction, 'changes')
+                );
+
+                if (!updated.success) {
+                    throw new Error(
+                        updated.reason === 'not_found'
+                            ? 'Gift template not found.'
+                            : 'Invalid gift changes.'
+                    );
+                }
+
+                result = `Updated gift template **${updated.gift.name}**.`;
+                break;
+            }
+
+            case 'deletegift': {
+                const deleted = gifts.deleteGift(
+                    getText(interaction, 'giftId')
+                );
+
+                if (!deleted) {
+                    throw new Error('Gift template not found.');
+                }
+
+                result = 'Gift template deleted. Already delivered gifts are unaffected.';
                 break;
             }
 
@@ -1059,7 +1196,8 @@ module.exports = {
 
                 if (
                     i.customId === 'admin_cards_previous' ||
-                    i.customId === 'admin_cardshop_previous'
+                    i.customId === 'admin_cardshop_previous' ||
+                    i.customId === 'admin_gifts_previous'
                 ) {
                     await i.deferUpdate();
 
@@ -1072,13 +1210,16 @@ module.exports = {
 
                 if (
                     i.customId === 'admin_cards_next' ||
-                    i.customId === 'admin_cardshop_next'
+                    i.customId === 'admin_cardshop_next' ||
+                    i.customId === 'admin_gifts_next'
                 ) {
                     await i.deferUpdate();
 
                     const totalItems = currentSection === 'cards'
                         ? admin.getAllCards().length
-                        : admin.getCardShop().listings.length;
+                        : currentSection === 'cardshop'
+                            ? admin.getCardShop().listings.length
+                            : gifts.getGifts().length;
 
                     const totalPages = Math.max(
                         1,
