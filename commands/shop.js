@@ -2,184 +2,234 @@
 const {
     SlashCommandBuilder,
     ActionRowBuilder,
+    StringSelectMenuBuilder,
     ButtonBuilder,
-    ButtonStyle,
-    AttachmentBuilder
+    ButtonStyle
 } = require('discord.js');
 
 const economy = require('../utils/economy');
-const cardSystem = require('../utils/cards');
-
-const packs = {
-    common: {
-        name: 'Common Pack',
-        price: 100,
-        amount: 2
-    },
-    rare: {
-        name: 'Rare Pack',
-        price: 250,
-        amount: 3
-    },
-    main: {
-        name: 'Main Pack',
-        price: 500,
-        amount: 5
-    },
-    god: {
-        name: 'God Pack',
-        price: 1000,
-        amount: 4
-    }
-};
-
-function getRandomCategory(pack) {
-    const roll = Math.random() * 100;
-
-    if (pack === 'common') return 'normal';
-
-    if (pack === 'rare') {
-        return roll < 5 ? 'mains' : 'normal';
-    }
-
-    if (pack === 'main') return 'mains';
-
-    if (pack === 'god') {
-        if (roll < 2) return 'lethals';
-        if (roll < 51) return 'normal';
-        return 'mains';
-    }
-}
+const admin = require('../utils/admin');
+const packSystem = require('../utils/packs');
+const packInventory = require('../utils/packinventory');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('shop')
-        .setDescription('Browse and purchase Dandy\'s World card packs!'),
+        .setDescription('Browse and purchase Dandy\\'s World card packs!'),
 
     async execute(interaction) {
-        const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId('pack_common')
-                .setLabel('Common - 100')
-                .setStyle(ButtonStyle.Secondary),
+        const packData = admin.getPacks();
 
-            new ButtonBuilder()
-                .setCustomId('pack_rare')
-                .setLabel('Rare - 250')
-                .setStyle(ButtonStyle.Primary),
+        const availablePacks = Object.entries(packData.packs || {})
+            .filter(([id, pack]) => {
+                return (
+                    pack.enabled &&
+                    Array.isArray(pack.odds) &&
+                    pack.odds.length > 0 &&
+                    Number.isSafeInteger(pack.price) &&
+                    pack.price >= 0
+                );
+            })
+            .slice(0, 25)
+            .map(([id, pack]) => ({
+                id,
+                pack
+            }));
 
-            new ButtonBuilder()
-                .setCustomId('pack_main')
-                .setLabel('Main - 500')
-                .setStyle(ButtonStyle.Success),
+        if (availablePacks.length === 0) {
+            return interaction.reply({
+                content: '🌼 There are no packs available in the shop right now!',
+                ephemeral: true
+            });
+        }
 
-            new ButtonBuilder()
-                .setCustomId('pack_god')
-                .setLabel('God - 1000')
-                .setStyle(ButtonStyle.Danger)
-        );
+        const menu = new StringSelectMenuBuilder()
+            .setCustomId('shop_select_pack')
+            .setPlaceholder('Choose a pack to purchase...')
+            .addOptions(
+                availablePacks.map(({ id, pack }) => ({
+                    label: pack.name.slice(0, 100),
+                    description:
+                        `${pack.price.toLocaleString()} MossCoins • ${pack.amount} cards`,
+                    value: id
+                }))
+            );
+
+        const selectRow = new ActionRowBuilder()
+            .addComponents(menu);
+
+        const buyButton = new ButtonBuilder()
+            .setCustomId('shop_buy_pack')
+            .setLabel('Purchase Pack')
+            .setEmoji('🪙')
+            .setStyle(ButtonStyle.Success);
+
+        const buttonRow = new ActionRowBuilder()
+            .addComponents(buyButton);
 
         await interaction.reply({
             content:
-                '🌼 **MOSSBOT CARD SHOP**\n\n' +
-                'Choose a pack to purchase!\n\n' +
-                '🟢 Common Pack — 2 cards — 100 MossCoins\n' +
-                '🔵 Rare Pack — 3 cards — 250 MossCoins\n' +
-                '🟣 Main Pack — 5 cards — 500 MossCoins\n' +
-                '🟡 God Pack — 4 cards — 1,000 MossCoins\n\n' +
-                '⏳ This shop disappears after 60 seconds.',
-            components: [row],
+                '🌼 **MOSSBOT CARD SHOP** 🌼\n\n' +
+                'Choose a pack, then press **Purchase Pack**.\n\n' +
+                '📦 Purchased packs are added to your **/inventory**.\n' +
+                'Open them whenever you are ready!\n\n' +
+                '⏳ This shop expires after 2 minutes.',
+            components: [selectRow, buttonRow],
             ephemeral: true
         });
 
-        const shopMessage = await interaction.fetchReply();
+        const message = await interaction.fetchReply();
 
-        const collector = shopMessage.createMessageComponentCollector({
-            time: 60000
+        let selectedPackId = null;
+        let purchased = false;
+
+        const collector = message.createMessageComponentCollector({
+            time: 120000
         });
 
-        collector.on('collect', async i => {
-            if (i.user.id !== interaction.user.id) {
-                return i.reply({
+        collector.on('collect', async button => {
+            if (button.user.id !== interaction.user.id) {
+                return button.reply({
                     content: 'This shop belongs to someone else!',
                     ephemeral: true
                 });
             }
 
-            const packKey = i.customId.replace('pack_', '');
-            const pack = packs[packKey];
+            if (button.customId === 'shop_select_pack') {
+                selectedPackId = button.values[0];
 
-            if (!pack) return;
+                const selected = availablePacks.find(
+                    item => item.id === selectedPackId
+                );
 
-            const user = economy.getUser(i.user.id);
+                if (!selected) {
+                    return button.reply({
+                        content: 'That pack is no longer available.',
+                        ephemeral: true
+                    });
+                }
 
-            if (user.coins < pack.price) {
-                return i.reply({
+                return button.update({
                     content:
-                        `You need **${pack.price} MossCoins**!\n` +
-                        `You currently have **${user.coins} MossCoins**.`,
-                    ephemeral: true
+                        '🌼 **MOSSBOT CARD SHOP** 🌼\n\n' +
+                        `Selected: **${selected.pack.name}**\n` +
+                        `Cards inside: **${selected.pack.amount}**\n` +
+                        `Price: **${selected.pack.price.toLocaleString()} MossCoins**\n\n` +
+                        'Press **Purchase Pack** when ready!\n' +
+                        'Your pack will be added to /inventory.',
+                    components: [selectRow, buttonRow]
                 });
             }
 
-            await i.deferUpdate();
-
-            try {
-                const selectedCards = [];
-
-                // Select all cards before charging the player.
-                for (let index = 0; index < pack.amount; index++) {
-                    const category = getRandomCategory(packKey);
-                    const card = cardSystem.getRandomCard(category);
-                    selectedCards.push(card);
+            if (button.customId === 'shop_buy_pack') {
+                if (purchased) {
+                    return button.reply({
+                        content: 'You have already purchased a pack in this shop!',
+                        ephemeral: true
+                    });
                 }
 
-                // Deduct coins and add cards.
-                economy.addCoins(i.user.id, -pack.price);
-
-                const attachments = [];
-                const descriptions = [];
-
-                for (let index = 0; index < selectedCards.length; index++) {
-                    const card = selectedCards[index];
-
-                    economy.addCard(i.user.id, card.id);
-
-                    const imagePath = cardSystem.getCardImage(card);
-
-                    attachments.push(
-                        new AttachmentBuilder(imagePath, {
-                            name: `card_${index + 1}.png`
-                        })
-                    );
-
-                    descriptions.push(
-                        `**${index + 1}. ${card.name}** — ${card.category.toUpperCase()}`
-                    );
+                if (!selectedPackId) {
+                    return button.reply({
+                        content: 'Please select a pack first!',
+                        ephemeral: true
+                    });
                 }
 
-                // Public card reveal!
-                await i.channel.send({
-                    content:
-                        `🌼 **${i.user.username} opened a ${pack.name}!**\n\n` +
-                        descriptions.join('\n') +
-                        `\n\n🪙 Spent: **${pack.price} MossCoins**`,
-                    files: attachments
-                });
+                await button.deferUpdate();
 
-            } catch (error) {
-                console.error('Shop error:', error);
+                try {
+                    // Recheck the pack using the latest Admin Panel data.
+                    const currentData = admin.getPacks();
+                    const currentPack = currentData.packs?.[selectedPackId];
 
-                await i.followUp({
-                    content: 'Something went wrong opening this pack. Please contact an administrator.',
-                    ephemeral: true
-                });
+                    if (
+                        !currentPack ||
+                        !currentPack.enabled ||
+                        !Array.isArray(currentPack.odds) ||
+                        currentPack.odds.length === 0
+                    ) {
+                        return message.edit({
+                            content: 'That pack is no longer available!',
+                            components: []
+                        });
+                    }
+
+                    if (
+                        !Number.isSafeInteger(currentPack.price) ||
+                        currentPack.price < 0
+                    ) {
+                        return message.edit({
+                            content: 'That pack has an invalid price. Please contact an administrator.',
+                            components: []
+                        });
+                    }
+
+                    const user = economy.getUser(interaction.user.id);
+
+                    if (user.coins < currentPack.price) {
+                        return message.edit({
+                            content:
+                                `❌ You need **${currentPack.price.toLocaleString()} MossCoins**!\n` +
+                                `You currently have **${user.coins.toLocaleString()} MossCoins**.`,
+                            components: []
+                        });
+                    }
+
+                    // Save a snapshot of the pack's current odds.
+                    const packInstance = packSystem.createPackInstance(
+                        selectedPackId
+                    );
+
+                    // Add the unopened pack to inventory.
+                    packInventory.addPack(
+                        interaction.user.id,
+                        packInstance
+                    );
+
+                    // Charge the player after the pack is safely stored.
+                    economy.addCoins(
+                        interaction.user.id,
+                        -currentPack.price
+                    );
+
+                    purchased = true;
+                    collector.stop();
+
+                    await interaction.channel.send({
+                        content:
+                            `📦 **${interaction.user.username}** purchased **${currentPack.name}**!\n` +
+                            `🪙 Spent: **${currentPack.price.toLocaleString()} MossCoins**\n\n` +
+                            'Their unopened pack is waiting in **/inventory**!'
+                    });
+
+                    await message.edit({
+                        content:
+                            `✅ You purchased **${currentPack.name}**!\n\n` +
+                            '📦 Your unopened pack has been added to **/inventory**.',
+                        components: []
+                    });
+
+                } catch (error) {
+                    console.error('Shop purchase error:', error);
+
+                    await message.edit({
+                        content:
+                            '❌ Something went wrong while purchasing this pack.\n' +
+                            'Please contact an administrator.',
+                        components: []
+                    }).catch(() => {});
+                }
             }
         });
 
         collector.on('end', async () => {
-            // Remove the shop completely.
-            await shopMessage.delete().catch(() => {});
+            if (!purchased) {
+                await message.edit({
+                    content: '⏳ The Card Shop session has expired.',
+                    components: []
+                }).catch(() => {});
+            }
         });
     }
 };
