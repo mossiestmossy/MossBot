@@ -1,3 +1,4 @@
+
 const {
     SlashCommandBuilder,
     EmbedBuilder
@@ -38,10 +39,15 @@ module.exports = {
                 value:
                     '`/shop` — Browse and buy standard card packs.\n' +
                     '`/specialshop` — Browse the Special Shop.\n' +
+                    '`/inventory` — View your unopened packs and gifts.\n' +
                     '`/collection` — View your card collection.\n' +
                     '`/display` — Show off a card you own.\n' +
                     '`/sell` — Sell cards for 80% of their current market value.\n' +
-                    '`/trade` — Trade cards and MossCoins with another player.'
+                    '`/trade` — Trade cards, packs and MossCoins with another player.\n\n' +
+                    '**Inventory:**\n' +
+                    '• Open packs to receive their cards.\n' +
+                    '• Claim gifts to receive everything inside them.\n' +
+                    '• Gifts can contain cards, packs and MossCoins.'
             })
 
             .addFields({
@@ -107,7 +113,9 @@ module.exports = {
                     '• Configure announcement channels.\n' +
                     '• Send global announcements.\n' +
                     '• Edit Weekly Rewards.\n' +
-                    '• Manage Special Shop packs.\n\n' +
+                    '• Manage Special Shop packs and gift templates.\n' +
+                    '• Deliver gifts to individual players, servers or everyone.\n' +
+                    '• Retry failed gift deliveries.\n\n' +
                     '`/givemoney` — Give someone MossCoins.\n' +
                     '`/givecard` — Give someone a card.\n\n' +
                     '*Administrator permissions required.*'
