@@ -1,3 +1,4 @@
+
 const {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -326,12 +327,12 @@ function section(sectionName, page = 0, guildId = null) {
                     : 'No gift deliveries yet.'
             });
 
+            // Four rows here, plus the Back row added below.
+            // Discord allows a maximum of five component rows.
             components = [
                 row(
                     button('admin_action_creategift', 'Create Gift', ButtonStyle.Success),
-                    button('admin_action_editgift', 'Edit Gift')
-                ),
-                row(
+                    button('admin_action_editgift', 'Edit Gift'),
                     button('admin_action_deletegift', 'Delete Gift', ButtonStyle.Danger)
                 ),
                 row(
@@ -355,7 +356,6 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    // ANNOUNCEMENTS
     if (sectionName === 'announcements') {
         try {
             const channelId = guildId
@@ -711,6 +711,7 @@ function getModal(action) {
 
     return modals[action]?.() || null;
 }
+
 function getText(interaction, id) {
     return interaction.fields.getTextInputValue(id).trim();
 }
@@ -1261,6 +1262,7 @@ async function handleModal(interaction) {
 
     return true;
 }
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('admin')

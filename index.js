@@ -17,7 +17,6 @@ const weekly = require('./utils/weeklyrewards');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
-const GUILD_ID = process.env.GUILD_ID;
 
 if (!TOKEN || !CLIENT_ID) {
   throw new Error('Missing Discord environment variables!');
@@ -37,15 +36,9 @@ const announcementDateFile = path.join(
   'dailyshop-announcements.json'
 );
 
-const guildCleanupFile = path.join(
-  dataFolder,
-  'guild-commands-cleared.json'
-);
-
 let announcementRunning = false;
 
 // Toon facts and their source.
-// These facts are taken from the publicly accessible Dandy's World Wiki.
 const TOON_FACTS = [
   {
     toon: 'Boxten',
@@ -116,47 +109,36 @@ async function registerCommands() {
   console.log('Global slash commands registered!');
 }
 
-// Clear old server-specific commands once
+// Clear old server-specific commands from every server.
+// MossBot uses global commands, so old guild commands can
+// override or hide the current global command list.
 async function clearOldGuildCommands() {
-  if (!GUILD_ID) {
-    console.log('No GUILD_ID set. Skipping old command cleanup.');
+  const rest = new REST({ version: '10' }).setToken(TOKEN);
+
+  const guildIds = [...client.guilds.cache.keys()];
+
+  if (guildIds.length === 0) {
+    console.log('No servers found for old command cleanup.');
     return;
   }
 
-  fs.mkdirSync(dataFolder, { recursive: true });
-
-  let clearedGuilds = {};
-
-  if (fs.existsSync(guildCleanupFile)) {
+  for (const guildId of guildIds) {
     try {
-      clearedGuilds = JSON.parse(
-        fs.readFileSync(guildCleanupFile, 'utf8')
+      await rest.put(
+        Routes.applicationGuildCommands(CLIENT_ID, guildId),
+        { body: [] }
       );
-    } catch {
-      console.error('Guild cleanup tracking file is invalid.');
+
+      console.log(`Cleared old server-specific commands for ${guildId}.`);
+    } catch (error) {
+      console.error(
+        `Could not clear server-specific commands for ${guildId}:`,
+        error.message
+      );
     }
   }
 
-  if (clearedGuilds[GUILD_ID]) {
-    console.log('Old server-specific commands were already cleared.');
-    return;
-  }
-
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
-
-  await rest.put(
-    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
-    { body: [] }
-  );
-
-  clearedGuilds[GUILD_ID] = true;
-
-  fs.writeFileSync(
-    guildCleanupFile,
-    JSON.stringify(clearedGuilds, null, 2)
-  );
-
-  console.log('Old server-specific commands cleared!');
+  console.log('Server-specific command cleanup finished!');
 }
 
 // Get announcement dates for each server
