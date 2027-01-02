@@ -1,4 +1,3 @@
-
 const {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -17,6 +16,7 @@ const dailyshop = require('../utils/dailyshop');
 const cards = require('../utils/cards');
 const weekly = require('../utils/weeklyrewards');
 const gifts = require('../utils/gifts');
+const categories = require('../utils/categories');
 
 const GREEN = 0x78A878;
 const PAGE_SIZE = 15;
@@ -68,7 +68,8 @@ function dashboard() {
                 button('admin_section_weekly', 'Weekly Rewards')
             ),
             row(
-                button('admin_section_gifts', 'Gift Manager', ButtonStyle.Success)
+                button('admin_section_gifts', 'Gift Manager', ButtonStyle.Success),
+                button('admin_section_categories', 'Categories', ButtonStyle.Primary)
             )
         ]
     };
@@ -85,7 +86,8 @@ function section(sectionName, page = 0, guildId = null) {
         announcements: 'Manage announcements for this Discord server or send one global announcement to every configured server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
         dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.',
         weekly: 'Customise the reward available for each day of the week. Rewards can be MossCoins or a card.',
-        gifts: 'Create and manage gift templates.\n\nGifts can contain multiple different cards, packs and MossCoins. Templates can be edited or deleted without changing gifts already delivered to players.'
+        gifts: 'Create and manage gift templates.\n\nGifts can contain multiple different cards, packs and MossCoins. Templates can be edited or deleted without changing gifts already delivered to players.',
+        categories: 'Create and manage collectible categories. Each category has its own base price and appears inside one of the four Binder sections.'
     };
 
     const titles = {
@@ -98,7 +100,8 @@ function section(sectionName, page = 0, guildId = null) {
         announcements: '📢 Announcements Manager',
         dailyshop: '🌿 Daily Shop Manager',
         weekly: '🎁 Weekly Rewards Manager',
-        gifts: '🎁 Gift Manager'
+        gifts: '🎁 Gift Manager',
+        categories: '🗂️ Toon Category Manager'
     };
 
     const embed = new EmbedBuilder()
@@ -107,6 +110,41 @@ function section(sectionName, page = 0, guildId = null) {
         .setDescription(descriptions[sectionName]);
 
     let components = [];
+
+    if (sectionName === 'categories') {
+        try {
+            const allCategories = categories.getCategories();
+            const categoryLines = allCategories.map(category =>
+                `${category.emoji || '🎴'} **${category.name}** (\`${category.id}\`)\n` +
+                `Binder: ${category.binderSection} · Base price: ${Number(category.basePrice).toLocaleString()} MossCoins`
+            );
+
+            embed.addFields({
+                name: `Registered Categories (${allCategories.length})`,
+                value: categoryLines.join('\n\n').slice(0, 1000) || 'No categories found.'
+            });
+
+            embed.addFields({
+                name: 'Field guide',
+                value: '`id` is the permanent internal identifier and should stay unchanged. `name` is the editable display name.\nBase price is the category starting point for market value.'
+            });
+
+            components = [
+                row(
+                    button('admin_action_createcategory', 'Create Category', ButtonStyle.Success)
+                ),
+                row(
+                    button('admin_action_editcategory', 'Edit Category', ButtonStyle.Primary),
+                    button('admin_action_deletecategory', 'Delete Category', ButtonStyle.Danger)
+                )
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
+    }
 
     if (sectionName === 'economy') {
         components = [
@@ -118,7 +156,9 @@ function section(sectionName, page = 0, guildId = null) {
                 button('admin_action_setcoins', 'Set Balance'),
                 button('admin_action_givecard', 'Give Card')
             ),
-            row(button('admin_action_removecard', 'Remove Card'))
+            row(
+                button('admin_action_removecard', 'Remove Card')
+            )
         ];
     }
 
@@ -176,18 +216,24 @@ function section(sectionName, page = 0, guildId = null) {
 
     if (sectionName === 'odds') {
         components = [
-            row(button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary))
+            row(
+                button('admin_action_editodds', 'Edit Pack Odds', ButtonStyle.Primary)
+            )
         ];
     }
 
     if (sectionName === 'specialshop') {
         components = [
-            row(button('admin_action_toggle_shop', 'Enable / Disable Shop')),
+            row(
+                button('admin_action_toggle_shop', 'Enable / Disable Shop')
+            ),
             row(
                 button('admin_action_addshoppack', 'Add Shop Pack', ButtonStyle.Success),
                 button('admin_action_removeshoppack', 'Remove Shop Pack', ButtonStyle.Danger)
             ),
-            row(button('admin_action_editshoppackprice', 'Change Pack Price'))
+            row(
+                button('admin_action_editshoppackprice', 'Change Pack Price')
+            )
         ];
     }
 
@@ -454,7 +500,9 @@ function section(sectionName, page = 0, guildId = null) {
             });
 
             components = [
-                row(button('admin_action_editweeklyreward', 'Edit Daily Reward', ButtonStyle.Success))
+                row(
+                    button('admin_action_editweeklyreward', 'Edit Daily Reward', ButtonStyle.Success)
+                )
             ];
         } catch (error) {
             embed.addFields({
@@ -524,15 +572,17 @@ function section(sectionName, page = 0, guildId = null) {
     return { embeds: [embed], components };
 }
 
-function makeInput(id, label, style = TextInputStyle.Short, required = true, maxLength = 4000) {
-    return new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-            .setCustomId(id)
-            .setLabel(label)
-            .setStyle(style)
-            .setRequired(required)
-            .setMaxLength(maxLength)
-    );
+function makeInput(id, label, style = TextInputStyle.Short, required = true, maxLength = 4000, value = null) {
+    const input = new TextInputBuilder()
+        .setCustomId(id)
+        .setLabel(label)
+        .setStyle(style)
+        .setRequired(required)
+        .setMaxLength(maxLength);
+
+    if (value) input.setValue(value);
+
+    return new ActionRowBuilder().addComponents(input);
 }
 
 function makeModal(action, title, fields) {
@@ -546,8 +596,8 @@ function getModal(action) {
     const short = (id, label, required = true) =>
         makeInput(id, label, TextInputStyle.Short, required);
 
-    const paragraph = (id, label, required = true) =>
-        makeInput(id, label, TextInputStyle.Paragraph, required);
+    const paragraph = (id, label, required = true, value = null) =>
+        makeInput(id, label, TextInputStyle.Paragraph, required, 4000, value);
 
     const modals = {
         givecoins: () => makeModal('givecoins', 'Give MossCoins', [
@@ -664,6 +714,19 @@ function getModal(action) {
             paragraph('message', 'Message MossBot should send')
         ]),
 
+        createcategory: () => makeModal('createcategory', 'Create Toon Category', [
+            paragraph('details', 'Category JSON template', true, '{\n  "id": "mycategory",\n  "name": "My Category",\n  "colour": "#78A878",\n  "emoji": "🌿",\n  "binderSection": "normal",\n  "basePrice": 50\n}')
+        ]),
+
+        editcategory: () => makeModal('editcategory', 'Edit Toon Category', [
+            short('categoryId', 'Existing category ID'),
+            paragraph('changes', 'JSON fields to change', true, '{\n  "name": "New Display Name",\n  "colour": "#78A878",\n  "emoji": "🌿",\n  "binderSection": "normal",\n  "basePrice": 50\n}')
+        ]),
+
+        deletecategory: () => makeModal('deletecategory', 'Delete Toon Category', [
+            short('categoryId', 'Category ID to delete')
+        ]),
+
         editweeklyreward: () => makeModal('editweeklyreward', 'Edit Weekly Reward', [
             short('day', 'Day (Sunday to Saturday)'),
             short('type', 'Reward type: coins or card'),
@@ -698,9 +761,7 @@ function getModal(action) {
         sendgiftserver: () => makeModal('sendgiftserver', 'Send Gift to Server', [
             short('giftId', 'Saved gift template ID'),
             short('guildId', 'Server Discord ID')
-        ]),
-
-        sendgiftglobal: () => makeModal('sendgiftglobal', 'Send Gift to Everyone', [
+        ]),        sendgiftglobal: () => makeModal('sendgiftglobal', 'Send Gift to Everyone', [
             short('giftId', 'Saved gift template ID')
         ]),
 
@@ -1017,6 +1078,35 @@ async function handleModal(interaction) {
                 result = `Announcement channel for this server set to <#${channelId}>.`;
                 break;
             }
+
+            case 'createcategory': {
+                const created = admin.createCategory(
+                    getJSON(interaction, 'details')
+                );
+
+                result =
+                    `Created ${created.emoji || '🎴'} **${created.name}** ` +
+                    `(\`${created.id}\`). Base price: ` +
+                    `${Number(created.basePrice).toLocaleString()} MossCoins.`;
+                break;
+            }
+
+            case 'editcategory': {
+                const updated = admin.editCategory(
+                    getText(interaction, 'categoryId'),
+                    getJSON(interaction, 'changes')
+                );
+
+                result =
+                    `Updated ${updated.emoji || '🎴'} **${updated.name}**. ` +
+                    `Base price: ${Number(updated.basePrice).toLocaleString()} MossCoins.`;
+                break;
+            }
+
+            case 'deletecategory':
+                admin.deleteCategory(getText(interaction, 'categoryId'));
+                result = 'Category deleted. Categories used by cards or pack odds cannot be deleted.';
+                break;
 
             case 'editweeklyreward': {
                 const dayName = getText(interaction, 'day').toLowerCase();
