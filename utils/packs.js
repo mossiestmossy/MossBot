@@ -1,7 +1,6 @@
 
 const crypto = require('node:crypto');
 
-const admin = require('./admin');
 const cards = require('./cards');
 const categories = require('./categories');
 
@@ -57,6 +56,10 @@ function validateOdds(odds) {
 }
 
 function getPackDefinition(packId) {
+    // Require admin lazily to prevent a circular dependency
+    // between admin.js, economy.js and packs.js.
+    const admin = require('./admin');
+
     const data = admin.getPacks();
     const pack = data.packs?.[packId];
 
