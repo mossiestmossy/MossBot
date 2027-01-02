@@ -1,3 +1,4 @@
+
 const {
     SlashCommandBuilder,
     EmbedBuilder,
@@ -19,6 +20,10 @@ const gifts = require('../utils/gifts');
 const categories = require('../utils/categories');
 
 const GREEN = 0x78A878;
+const BLUE = 0x3977D5;
+const PURPLE = 0x9665C9;
+const YELLOW = 0xD6A62C;
+const RED = 0xD54444;
 const PAGE_SIZE = 15;
 
 function isAdmin(interaction) {
@@ -39,6 +44,10 @@ function row(...buttons) {
     return new ActionRowBuilder().addComponents(...buttons);
 }
 
+function safeJSON(value) {
+    return JSON.stringify(value, null, 2);
+}
+
 function dashboard() {
     return {
         embeds: [
@@ -50,21 +59,27 @@ function dashboard() {
                     'Choose a section to manage MossBot.\n\n' +
                     '🔒 This panel is private to you.'
                 )
+                .addFields({
+                    name: 'Section colours',
+                    value:
+                        '🟩 Shops · 🟦 Cards · 🟪 Packs · 🟨 Economy\n' +
+                        '🟥 Destructive actions · ⬜ Navigation'
+                })
         ],
         components: [
             row(
-                button('admin_section_economy', 'Economy', ButtonStyle.Primary),
+                button('admin_section_economy', 'Economy', ButtonStyle.Success),
                 button('admin_section_cards', 'Cards', ButtonStyle.Primary),
                 button('admin_section_packs', 'Packs', ButtonStyle.Primary)
             ),
             row(
-                button('admin_section_odds', 'Odds'),
-                button('admin_section_specialshop', 'Special Shop'),
-                button('admin_section_cardshop', 'Card Shop')
+                button('admin_section_odds', 'Odds', ButtonStyle.Primary),
+                button('admin_section_specialshop', 'Special Shop', ButtonStyle.Success),
+                button('admin_section_cardshop', 'Card Shop', ButtonStyle.Success)
             ),
             row(
                 button('admin_section_announcements', 'Announcements'),
-                button('admin_section_dailyshop', 'Daily Shop'),
+                button('admin_section_dailyshop', 'Daily Shop', ButtonStyle.Success),
                 button('admin_section_weekly', 'Weekly Rewards')
             ),
             row(
@@ -75,19 +90,35 @@ function dashboard() {
     };
 }
 
+function categoryDescription() {
+    const allCategories = categories.getCategories();
+
+    const lines = allCategories.map(category =>
+        `${category.emoji || '🎴'} **${category.name}** (\`${category.id}\`)\n` +
+        `Binder: \`${category.binderSection}\` · ` +
+        `Base price: ${Number(category.basePrice).toLocaleString('en-GB')} MossCoins · ` +
+        `Colour: \`${category.colour}\``
+    );
+
+    return {
+        lines,
+        allCategories
+    };
+}
+
 function section(sectionName, page = 0, guildId = null) {
     const descriptions = {
-        economy: 'Manage player balances and collections.\n\nChoose an operation below.',
-        cards: 'Manage the card database.\n\nCreate, edit and delete collectible cards.',
-        packs: 'Manage all standard and special packs.\n\nCreate packs, edit prices and quantities, and control availability.',
-        odds: 'Manage the probability of receiving individual cards.\n\nOdds must total exactly 100%.',
-        specialshop: 'Manage the Special Shop.\n\nAdding a new pack automatically announces it across all configured servers. Editing existing prices or odds does not trigger a new-pack announcement.',
-        cardshop: 'Manage individual cards available for purchase.\n\nSet their base prices, view live market values and global supply, and control the Card Shop.',
-        announcements: 'Manage announcements for this Discord server or send one global announcement to every configured server.\n\nEach server has its own announcement channel. You can also send a normal message as MossBot in any channel.',
-        dailyshop: 'Manage the Daily Shop announcement.\n\nView today’s six cards, their prices and remaining stock.',
-        weekly: 'Customise the reward available for each day of the week. Rewards can be MossCoins or a card.',
-        gifts: 'Create and manage gift templates.\n\nGifts can contain multiple different cards, packs and MossCoins. Templates can be edited or deleted without changing gifts already delivered to players.',
-        categories: 'Create and manage collectible categories. Each category has its own base price and appears inside one of the four Binder sections.'
+        economy: 'Manage player balances and collections. User fields accept a Discord username, server display name, mention or user ID.',
+        cards: 'Manage the card database. Create, edit and delete collectible cards.',
+        packs: 'Manage standard and special packs. Create packs, edit prices and quantities, and control availability.',
+        odds: 'Manage the probability of receiving individual cards. Odds must total exactly 100%.',
+        specialshop: 'Manage the Special Shop. Adding a new pack automatically announces it across configured servers.',
+        cardshop: 'Manage cards available for purchase. Set base prices, view market values and global supply.',
+        announcements: 'Manage this server’s announcement channel, send local or global announcements, or send a normal message as MossBot.',
+        dailyshop: 'View today’s six cards, prices and remaining stock. You can also refresh and announce the shop.',
+        weekly: 'Customise the reward available for each day of the week.',
+        gifts: 'Create and manage gift templates. Gifts can contain multiple cards, packs and MossCoins.',
+        categories: 'Create and manage collectible categories, including their names, colours, emojis, Binder sections and base prices.'
     };
 
     const titles = {
@@ -104,30 +135,53 @@ function section(sectionName, page = 0, guildId = null) {
         categories: '🗂️ Toon Category Manager'
     };
 
+    const colours = {
+        economy: YELLOW,
+        cards: BLUE,
+        packs: PURPLE,
+        odds: PURPLE,
+        specialshop: GREEN,
+        cardshop: GREEN,
+        announcements: GREEN,
+        dailyshop: GREEN,
+        weekly: YELLOW,
+        gifts: GREEN,
+        categories: BLUE
+    };
+
     const embed = new EmbedBuilder()
-        .setColor(GREEN)
-        .setTitle(titles[sectionName])
-        .setDescription(descriptions[sectionName]);
+        .setColor(colours[sectionName] || GREEN)
+        .setTitle(titles[sectionName] || 'MossBot Admin Panel')
+        .setDescription(descriptions[sectionName] || 'Choose an operation.');
 
     let components = [];
 
     if (sectionName === 'categories') {
         try {
-            const allCategories = categories.getCategories();
-
-            const categoryLines = allCategories.map(category =>
-                `${category.emoji || '🎴'} **${category.name}** (\`${category.id}\`)\n` +
-                `Binder: ${category.binderSection} · Base price: ${Number(category.basePrice).toLocaleString('en-GB')} MossCoins`
-            );
+            const { lines, allCategories } = categoryDescription();
 
             embed.addFields({
                 name: `Registered Categories (${allCategories.length})`,
-                value: categoryLines.join('\n\n').slice(0, 1000) || 'No categories found.'
+                value: lines.join('\n\n').slice(0, 1024) || 'No categories found.'
             });
 
             embed.addFields({
-                name: 'Field guide',
-                value: '`id` is the permanent internal identifier and should stay unchanged. `name` is the editable display name.\nBase price is the category starting point for market value.'
+                name: 'Category field guide',
+                value:
+                    '`id`: Unique internal identifier. Keep it unchanged after creation.\n' +
+                    '`name`: User-facing display name. This can be edited.\n' +
+                    '`colour`: Six-digit hex colour, such as `#78A878`.\n' +
+                    '`emoji`: Emoji shown beside the category.\n' +
+                    '`binderSection`: Binder section ID, such as `normal`, `mains`, `lethals` or `special`.\n' +
+                    '`basePrice`: Positive whole-number starting price in MossCoins.'
+            });
+
+            embed.addFields({
+                name: 'Editing categories',
+                value:
+                    'Use Edit Category and enter the existing category ID. ' +
+                    'The prefilled JSON contains its current values. Change only the fields you want to update. ' +
+                    'Category IDs cannot be changed because cards and pack odds may reference them.'
             });
 
             components = [
@@ -150,15 +204,15 @@ function section(sectionName, page = 0, guildId = null) {
     if (sectionName === 'economy') {
         components = [
             row(
-                button('admin_action_givecoins', 'Give Coins'),
-                button('admin_action_removecoins', 'Remove Coins')
+                button('admin_action_givecoins', 'Give Coins', ButtonStyle.Success),
+                button('admin_action_removecoins', 'Remove Coins', ButtonStyle.Danger)
             ),
             row(
-                button('admin_action_setcoins', 'Set Balance'),
-                button('admin_action_givecard', 'Give Card')
+                button('admin_action_setcoins', 'Set Balance', ButtonStyle.Success),
+                button('admin_action_givecard', 'Give Card', ButtonStyle.Primary)
             ),
             row(
-                button('admin_action_removecard', 'Remove Card')
+                button('admin_action_removecard', 'Remove Card', ButtonStyle.Danger)
             )
         ];
     }
@@ -178,9 +232,20 @@ function section(sectionName, page = 0, guildId = null) {
             name: `Registered Cards (${allCards.length})`,
             value: pageCards.length
                 ? pageCards.map(card =>
-                    `• **${card.displayName || card.name}** — \`${card.id}\``
-                ).join('\n')
+                    `• **${card.displayName || card.name}** — \`${card.id}\` · \`${card.category}\``
+                ).join('\n').slice(0, 1024)
                 : 'No cards registered.'
+        });
+
+        embed.addFields({
+            name: 'Card JSON fields',
+            value:
+                '`name`: Internal card name.\n' +
+                '`displayName`: Name shown to players.\n' +
+                '`category`: Existing category ID.\n' +
+                '`edition`: Edition label, such as `standard` or `fullart`.\n' +
+                '`image`: Image path relative to the cards folder.\n' +
+                'The card ID is generated from its category and name when created.'
         });
 
         embed.addFields({
@@ -191,7 +256,7 @@ function section(sectionName, page = 0, guildId = null) {
         components = [
             row(
                 button('admin_action_createcard', 'Create Card', ButtonStyle.Success),
-                button('admin_action_editcard', 'Edit Card')
+                button('admin_action_editcard', 'Edit Card', ButtonStyle.Primary)
             ),
             row(
                 button('admin_action_deletecard', 'Delete Card', ButtonStyle.Danger)
@@ -207,7 +272,7 @@ function section(sectionName, page = 0, guildId = null) {
         components = [
             row(
                 button('admin_action_createpack', 'Create Pack', ButtonStyle.Success),
-                button('admin_action_editpack', 'Edit Pack')
+                button('admin_action_editpack', 'Edit Pack', ButtonStyle.Primary)
             ),
             row(
                 button('admin_action_deletepack', 'Delete Pack', ButtonStyle.Danger)
@@ -224,18 +289,52 @@ function section(sectionName, page = 0, guildId = null) {
     }
 
     if (sectionName === 'specialshop') {
-        components = [
-            row(
-                button('admin_action_toggle_shop', 'Enable / Disable Shop')
-            ),
-            row(
-                button('admin_action_addshoppack', 'Add Shop Pack', ButtonStyle.Success),
-                button('admin_action_removeshoppack', 'Remove Shop Pack', ButtonStyle.Danger)
-            ),
-            row(
-                button('admin_action_editshoppackprice', 'Change Pack Price')
-            )
-        ];
+        try {
+            const shop = admin.getSpecialShop();
+            const packs = admin.getPacks().packs;
+
+            const listedPacks = (shop.items || [])
+                .map(item => {
+                    const pack = packs[item.packId];
+                    if (!pack) return null;
+
+                    return (
+                        `• **${pack.name}** (\`${item.packId}\`) — ` +
+                        `${Number(item.price).toLocaleString('en-GB')} MossCoins`
+                    );
+                })
+                .filter(Boolean);
+
+            embed.addFields(
+                {
+                    name: 'Shop Status',
+                    value: shop.enabled ? '🟢 Enabled' : '🔴 Disabled',
+                    inline: true
+                },
+                {
+                    name: 'Available Packs',
+                    value: listedPacks.join('\n').slice(0, 1024) || 'No packs listed.'
+                }
+            );
+
+            components = [
+                row(
+                    button('admin_action_toggle_shop', 'Enable / Disable Shop', ButtonStyle.Success)
+                ),
+                row(
+                    button('admin_action_addshoppack', 'Add Shop Pack', ButtonStyle.Success),
+                    button('admin_action_removeshoppack', 'Remove Shop Pack', ButtonStyle.Danger)
+                ),
+                row(
+                    button('admin_action_editshoppackprice', 'Change Pack Price', ButtonStyle.Primary)
+                )
+            ];
+        } catch (error) {
+            embed.addFields({
+                name: 'Loading error',
+                value: error.message.slice(0, 1000)
+            });
+        }
     }
 
     if (sectionName === 'cardshop') {
@@ -266,19 +365,36 @@ function section(sectionName, page = 0, guildId = null) {
             );
 
             const listingText = pageListings.map(item => {
-                const name = item.card.displayName || item.card.name;
+                const card = item.card || {};
+                const name = card.displayName || card.name || item.cardId;
 
                 return (
-                    `• **${name}** (${item.card.category})\n` +
-                    `Base: ${item.basePrice.toLocaleString('en-GB')} · ` +
-                    `Current: **${item.marketValue.toLocaleString('en-GB')}** MossCoins\n` +
-                    `Global copies: ${item.supply.toLocaleString('en-GB')}`
+                    `• **${name}** (\`${card.category || 'unknown'}\`)\n` +
+                    `Base: ${Number(item.basePrice).toLocaleString('en-GB')} · ` +
+                    `Current: **${Number(item.marketValue).toLocaleString('en-GB')}** MossCoins\n` +
+                    `Global copies: ${Number(item.supply).toLocaleString('en-GB')}`
                 );
             }).join('\n\n');
 
             embed.addFields({
                 name: 'Listed Cards',
-                value: listingText || 'No cards have been added to the Card Shop.'
+                value: listingText.slice(0, 1024) || 'No cards have been added to the Card Shop.'
+            });
+
+            embed.addFields({
+                name: 'Category Base Prices',
+                value: allCategories.map(category =>
+                    `${category.emoji || '🎴'} **${category.name}:** ` +
+                    `${Number(category.basePrice).toLocaleString('en-GB')} MossCoins`
+                ).join('\n').slice(0, 1024) || 'No categories configured.'
+            });
+
+            embed.addFields({
+                name: 'How pricing works',
+                value:
+                    'Each category has a minimum base price. ' +
+                    'The market value adjusts according to global card supply. ' +
+                    'Category prices are managed in the Categories section.'
             });
 
             embed.addFields({
@@ -286,32 +402,13 @@ function section(sectionName, page = 0, guildId = null) {
                 value: `${page + 1} of ${totalPages}`
             });
 
-            const categoryPriceLines = allCategories.map(category =>
-                `${category.emoji || '🎴'} **${category.name}:** ` +
-                `${Number(category.basePrice).toLocaleString('en-GB')} MossCoins`
-            );
-
-            embed.addFields({
-                name: 'Category Base Prices',
-                value: categoryPriceLines.join('\n').slice(0, 1024) ||
-                    'No categories have been configured.'
-            });
-
-            embed.addFields({
-                name: 'How pricing works',
-                value:
-                    'Each category has its own minimum base price. ' +
-                    'These values are managed in the Categories section. ' +
-                    'The market value then adjusts according to global card supply.'
-            });
-
             components = [
                 row(
-                    button('admin_action_toggle_cardshop', 'Enable / Disable Shop'),
+                    button('admin_action_toggle_cardshop', 'Enable / Disable Shop', ButtonStyle.Success),
                     button('admin_action_addcardshop', 'Add Card', ButtonStyle.Success)
                 ),
                 row(
-                    button('admin_action_editcardshopprice', 'Change Card Price'),
+                    button('admin_action_editcardshopprice', 'Change Card Price', ButtonStyle.Primary),
                     button('admin_action_removecardshop', 'Remove Card', ButtonStyle.Danger)
                 ),
                 row(
@@ -343,29 +440,27 @@ function section(sectionName, page = 0, guildId = null) {
                 const contents = gift.contents || {};
 
                 const cardCount = (contents.cards || []).reduce(
-                    (total, item) => total + item.amount,
+                    (total, item) => total + Number(item.amount || 0),
                     0
                 );
 
                 const packCount = (contents.packs || []).reduce(
-                    (total, item) => total + item.amount,
+                    (total, item) => total + Number(item.amount || 0),
                     0
                 );
-
-                const coins = contents.coins || 0;
 
                 return (
                     `**${gift.name}**\n` +
                     `ID: \`${gift.id}\`\n` +
                     `Cards: ${cardCount} · Packs: ${packCount} · ` +
-                    `MossCoins: ${coins.toLocaleString('en-GB')}`
+                    `MossCoins: ${Number(contents.coins || 0).toLocaleString('en-GB')}`
                 );
             }).join('\n\n');
 
             embed.addFields(
                 {
                     name: `Saved Gift Templates (${allGifts.length})`,
-                    value: giftText || 'No gift templates created yet.'
+                    value: giftText.slice(0, 1024) || 'No gift templates created yet.'
                 },
                 {
                     name: 'Page',
@@ -373,22 +468,31 @@ function section(sectionName, page = 0, guildId = null) {
                 }
             );
 
-            const deliveries = gifts.getDeliveries();
-            const recentDeliveries = deliveries.slice(-5).reverse();
+            const recentDeliveries = gifts.getDeliveries().slice(-5).reverse();
 
             embed.addFields({
                 name: 'Recent Gift Deliveries',
                 value: recentDeliveries.length
                     ? recentDeliveries.map(delivery =>
-                        `• \`${delivery.id}\` — **${delivery.status}** (${delivery.deliveredUserIds?.length || 0}/${delivery.recipients?.length || 0} delivered)`
-                    ).join('\n')
+                        `• \`${delivery.id}\` — **${delivery.status}** ` +
+                        `(${delivery.deliveredUserIds?.length || 0}/` +
+                        `${delivery.recipients?.length || 0} delivered)`
+                    ).join('\n').slice(0, 1024)
                     : 'No gift deliveries yet.'
+            });
+
+            embed.addFields({
+                name: 'Gift contents JSON',
+                value:
+                    '`cards`: Array of `{ "cardId": "category:name", "amount": 1 }`.\n' +
+                    '`packs`: Array of `{ "packId": "pack_id", "amount": 1 }`.\n' +
+                    '`coins`: Whole-number MossCoins amount.'
             });
 
             components = [
                 row(
                     button('admin_action_creategift', 'Create Gift', ButtonStyle.Success),
-                    button('admin_action_editgift', 'Edit Gift'),
+                    button('admin_action_editgift', 'Edit Gift', ButtonStyle.Primary),
                     button('admin_action_deletegift', 'Delete Gift', ButtonStyle.Danger)
                 ),
                 row(
@@ -460,7 +564,7 @@ function section(sectionName, page = 0, guildId = null) {
 
                 return (
                     `**${index + 1}. ${card.displayName || card.name}**\n` +
-                    `Price: ${item.price.toLocaleString('en-GB')} MossCoins\n` +
+                    `Price: ${Number(item.price).toLocaleString('en-GB')} MossCoins\n` +
                     `Stock: ${item.stock}/${item.initialStock}`
                 );
             }).join('\n\n');
@@ -478,7 +582,7 @@ function section(sectionName, page = 0, guildId = null) {
                 },
                 {
                     name: 'Today’s Stock',
-                    value: itemText || 'No cards in today’s shop.'
+                    value: itemText.slice(0, 1024) || 'No cards in today’s shop.'
                 }
             );
 
@@ -506,7 +610,7 @@ function section(sectionName, page = 0, guildId = null) {
                 name: 'Current Weekly Schedule (UTC)',
                 value: schedule.days.map(day =>
                     `**${day.name}:** ${weekly.getRewardText(day.reward)}`
-                ).join('\n')
+                ).join('\n').slice(0, 1024)
             });
 
             components = [
@@ -532,10 +636,33 @@ function section(sectionName, page = 0, guildId = null) {
                     .map(([id, pack]) =>
                         `• **${pack.name}** (\`${id}\`)\n` +
                         `${pack.enabled ? 'Enabled' : 'Disabled'} · ` +
-                        `${pack.price} MossCoins · ${pack.amount} cards`
+                        `${Number(pack.price).toLocaleString('en-GB')} MossCoins · ` +
+                        `${pack.amount} cards`
                     )
-                    .join('\n\n') || 'No packs registered.'
+                    .join('\n\n').slice(0, 1024) || 'No packs registered.'
             });
+
+            if (sectionName === 'packs') {
+                embed.addFields({
+                    name: 'Pack JSON fields',
+                    value:
+                        '`name`: Player-facing pack name.\n' +
+                        '`price`: Whole-number MossCoins price.\n' +
+                        '`amount`: Cards per opening (1–20).\n' +
+                        '`enabled`: `true` or `false`.\n' +
+                        '`odds`: Array of category or card odds. Total chance must equal 100%.'
+                });
+            } else {
+                embed.addFields({
+                    name: 'Odds JSON format',
+                    value:
+                        'Use category odds:\n' +
+                        '`[{ "category": "normal", "chance": 50 }, { "category": "special", "chance": 50 }]`\n\n' +
+                        'Or individual cards:\n' +
+                        '`[{ "cardId": "normal:boxten", "chance": 100 }]`\n\n' +
+                        'All entries must total exactly 100%.'
+                });
+            }
         } catch (error) {
             embed.addFields({
                 name: 'Loading error',
@@ -544,53 +671,39 @@ function section(sectionName, page = 0, guildId = null) {
         }
     }
 
-    if (sectionName === 'specialshop') {
-        try {
-            const shop = admin.getSpecialShop();
-            const packs = admin.getPacks().packs;
+    components.push(row(
+        button('admin_back', 'Back to Dashboard', ButtonStyle.Secondary)
+    ));
 
-            const listedPacks = (shop.items || [])
-                .map(item => {
-                    const pack = packs[item.packId];
-
-                    if (!pack) return null;
-
-                    return `• **${pack.name}** (\`${item.packId}\`) — ${item.price.toLocaleString('en-GB')} MossCoins`;
-                })
-                .filter(Boolean);
-
-            embed.addFields(
-                {
-                    name: 'Shop Status',
-                    value: shop.enabled ? '🟢 Enabled' : '🔴 Disabled'
-                },
-                {
-                    name: 'Available Packs',
-                    value: listedPacks.slice(0, 15).join('\n') || 'No packs listed.'
-                }
-            );
-        } catch (error) {
-            embed.addFields({
-                name: 'Loading error',
-                value: error.message.slice(0, 1000)
-            });
-        }
-    }
-
-    components.push(row(button('admin_back', 'Back to Dashboard')));
-
-    return { embeds: [embed], components };
+    return {
+        embeds: [embed],
+        components
+    };
 }
 
-function makeInput(id, label, style = TextInputStyle.Short, required = true, maxLength = 4000, value = null) {
+function makeInput(
+    id,
+    label,
+    style = TextInputStyle.Short,
+    required = true,
+    maxLength = 4000,
+    value = null,
+    placeholder = null
+) {
     const input = new TextInputBuilder()
         .setCustomId(id)
-        .setLabel(label)
+        .setLabel(label.slice(0, 45))
         .setStyle(style)
         .setRequired(required)
         .setMaxLength(maxLength);
 
-    if (value) input.setValue(value);
+    if (value !== null && value !== undefined && String(value).length > 0) {
+        input.setValue(String(value).slice(0, maxLength));
+    }
+
+    if (placeholder) {
+        input.setPlaceholder(String(placeholder).slice(0, 100));
+    }
 
     return new ActionRowBuilder().addComponents(input);
 }
@@ -598,52 +711,70 @@ function makeInput(id, label, style = TextInputStyle.Short, required = true, max
 function makeModal(action, title, fields) {
     return new ModalBuilder()
         .setCustomId(`adminmodal_${action}`)
-        .setTitle(title)
+        .setTitle(title.slice(0, 45))
         .addComponents(...fields);
 }
 
 function getModal(action) {
-    const short = (id, label, required = true) =>
-        makeInput(id, label, TextInputStyle.Short, required);
+    const short = (id, label, required = true, value = null, placeholder = null) =>
+        makeInput(id, label, TextInputStyle.Short, required, 100, value, placeholder);
 
     const paragraph = (id, label, required = true, value = null) =>
         makeInput(id, label, TextInputStyle.Paragraph, required, 4000, value);
 
+    const templates = admin.getTemplates();
+
     const modals = {
         givecoins: () => makeModal('givecoins', 'Give MossCoins', [
-            short('userId', 'Discord user ID'),
+            short('userId', 'Username, server name, mention or ID'),
             short('amount', 'Amount')
         ]),
 
         removecoins: () => makeModal('removecoins', 'Remove MossCoins', [
-            short('userId', 'Discord user ID'),
+            short('userId', 'Username, server name, mention or ID'),
             short('amount', 'Amount')
         ]),
 
         setcoins: () => makeModal('setcoins', 'Set Player Balance', [
-            short('userId', 'Discord user ID'),
+            short('userId', 'Username, server name, mention or ID'),
             short('amount', 'New balance')
         ]),
 
         givecard: () => makeModal('givecard', 'Give a Card', [
-            short('userId', 'Discord user ID'),
+            short('userId', 'Username, server name, mention or ID'),
             short('cardId', 'Card ID'),
             short('amount', 'Amount')
         ]),
 
         removecard: () => makeModal('removecard', 'Remove a Card', [
-            short('userId', 'Discord user ID'),
+            short('userId', 'Username, server name, mention or ID'),
             short('cardId', 'Card ID'),
             short('amount', 'Amount')
         ]),
 
         createcard: () => makeModal('createcard', 'Create a Card', [
-            paragraph('details', 'Enter card details as JSON')
+            paragraph(
+                'details',
+                'Card JSON (see template)',
+                true,
+                safeJSON(templates.card)
+            )
         ]),
 
         editcard: () => makeModal('editcard', 'Edit a Card', [
             short('cardId', 'Existing card ID'),
-            paragraph('changes', 'JSON containing fields to change')
+            paragraph(
+                'changes',
+                'JSON fields to change',
+                true,
+                safeJSON({
+                    name: 'New Card Name',
+                    displayName: 'New Display Name',
+                    category: 'normal',
+                    edition: 'standard',
+                    image: 'normal/New Card Name.png'
+                })
+            )
         ]),
 
         deletecard: () => makeModal('deletecard', 'Delete a Card', [
@@ -652,12 +783,26 @@ function getModal(action) {
 
         createpack: () => makeModal('createpack', 'Create a Pack', [
             short('packId', 'New pack ID'),
-            paragraph('details', 'JSON: name, price, amount')
+            paragraph('details', 'Pack JSON template', true, safeJSON(templates.pack))
         ]),
 
         editpack: () => makeModal('editpack', 'Edit a Pack', [
-            short('packId', 'Pack ID'),
-            paragraph('changes', 'JSON: name, price, amount, enabled')
+            short('packId', 'Existing pack ID'),
+            paragraph(
+                'changes',
+                'JSON fields to change',
+                true,
+                safeJSON({
+                    name: 'New Pack Name',
+                    price: 100,
+                    amount: 3,
+                    enabled: false,
+                    odds: [
+                        { category: 'normal', chance: 50 },
+                        { category: 'special', chance: 50 }
+                    ]
+                })
+            )
         ]),
 
         deletepack: () => makeModal('deletepack', 'Delete a Pack', [
@@ -665,8 +810,8 @@ function getModal(action) {
         ]),
 
         editodds: () => makeModal('editodds', 'Edit Pack Odds', [
-            short('packId', 'Pack ID'),
-            paragraph('odds', 'odds JSON array')
+            short('packId', 'Existing pack ID'),
+            paragraph('odds', 'Odds JSON array', true, safeJSON(templates.odds))
         ]),
 
         toggle_shop: () => makeModal('toggle_shop', 'Change Special Shop Status', [
@@ -674,7 +819,7 @@ function getModal(action) {
         ]),
 
         addshoppack: () => makeModal('addshoppack', 'Add Special Shop Pack', [
-            short('packId', 'Existing pack ID'),
+            short('packId', 'Existing enabled pack ID'),
             short('price', 'Special Shop price')
         ]),
 
@@ -716,7 +861,7 @@ function getModal(action) {
 
         sendglobalannouncement: () => makeModal('sendglobalannouncement', 'Send Global Announcement', [
             short('title', 'Announcement title'),
-            paragraph('message', 'Message to send to every configured server')
+            paragraph('message', 'Message for every configured server')
         ]),
 
         sendbotmessage: () => makeModal('sendbotmessage', 'Send Message as MossBot', [
@@ -725,12 +870,28 @@ function getModal(action) {
         ]),
 
         createcategory: () => makeModal('createcategory', 'Create Toon Category', [
-            paragraph('details', 'Category JSON template', true, '{\n  "id": "mycategory",\n  "name": "My Category",\n  "colour": "#78A878",\n  "emoji": "🌿",\n  "binderSection": "normal",\n  "basePrice": 50\n}')
+            paragraph(
+                'details',
+                'Category JSON template',
+                true,
+                safeJSON(templates.category)
+            )
         ]),
 
         editcategory: () => makeModal('editcategory', 'Edit Toon Category', [
             short('categoryId', 'Existing category ID'),
-            paragraph('changes', 'JSON fields to change', true, '{\n  "name": "New Display Name",\n  "colour": "#78A878",\n  "emoji": "🌿",\n  "binderSection": "normal",\n  "basePrice": 50\n}')
+            paragraph(
+                'changes',
+                'JSON fields to change',
+                true,
+                safeJSON({
+                    name: 'New Display Name',
+                    colour: '#78A878',
+                    emoji: '🌿',
+                    binderSection: 'normal',
+                    basePrice: 50
+                })
+            )
         ]),
 
         deletecategory: () => makeModal('deletecategory', 'Delete Toon Category', [
@@ -745,12 +906,25 @@ function getModal(action) {
 
         creategift: () => makeModal('creategift', 'Create Gift Template', [
             short('name', 'Gift name'),
-            paragraph('contents', 'Contents JSON: cards, packs and coins')
+            paragraph(
+                'contents',
+                'Gift contents JSON template',
+                true,
+                safeJSON(templates.gift)
+            )
         ]),
 
         editgift: () => makeModal('editgift', 'Edit Gift Template', [
             short('giftId', 'Existing gift template ID'),
-            paragraph('changes', 'JSON changes: name and/or contents')
+            paragraph(
+                'changes',
+                'JSON fields to change',
+                true,
+                safeJSON({
+                    name: 'New Gift Name',
+                    contents: templates.gift
+                })
+            )
         ]),
 
         deletegift: () => makeModal('deletegift', 'Delete Gift Template', [
@@ -759,7 +933,7 @@ function getModal(action) {
 
         sendgiftuser: () => makeModal('sendgiftuser', 'Send Gift to Player', [
             short('giftId', 'Saved gift template ID'),
-            short('userId', 'Recipient Discord user ID')
+            short('userId', 'Username, server name, mention or ID')
         ]),
 
         sendgiftserver: () => makeModal('sendgiftserver', 'Send Gift to Server', [
@@ -783,22 +957,39 @@ function getText(interaction, id) {
     return interaction.fields.getTextInputValue(id).trim();
 }
 
-function getNumber(interaction, id, minimum = 0) {
+function getNumber(interaction, id, minimum = 0, maximum = 1000000000) {
     const value = Number(getText(interaction, id));
 
-    if (!Number.isSafeInteger(value) || value < minimum) {
-        throw new Error('Please enter a valid whole number.');
+    if (
+        !Number.isSafeInteger(value) ||
+        value < minimum ||
+        value > maximum
+    ) {
+        throw new Error(
+            `Enter a whole number between ${minimum} and ${maximum}.`
+        );
     }
 
     return value;
 }
 
 function getJSON(interaction, id) {
+    let parsed;
+
     try {
-        return JSON.parse(getText(interaction, id));
+        parsed = JSON.parse(getText(interaction, id));
     } catch {
-        throw new Error('The JSON you entered is invalid.');
+        throw new Error('The JSON you entered is invalid. Check commas, quotes and brackets.');
     }
+
+    if (
+        parsed === null ||
+        typeof parsed !== 'object'
+    ) {
+        throw new Error('JSON must contain an object or array.');
+    }
+
+    return parsed;
 }
 
 function formatGiftDelivery(result, fallbackId = '') {
@@ -818,19 +1009,29 @@ function formatGiftDelivery(result, fallbackId = '') {
     );
 }
 
+async function getGuildMemberName(guild, userId) {
+    if (!guild) return `User ${userId}`;
+
+    try {
+        const member = await guild.members.fetch(userId);
+        return member.displayName || member.user.username;
+    } catch {
+        return `User ${userId}`;
+    }
+}
+
 function buildDailyShopAnnouncement() {
     const shop = dailyshop.getShop();
 
     const lines = shop.items.map((item, index) => {
         const card = cards.getCardById(item.cardId);
-
         const name = card
             ? card.displayName || card.name
             : item.cardId;
 
         return (
             `**${index + 1}. ${name}**\n` +
-            `Price: ${item.price.toLocaleString('en-GB')} MossCoins\n` +
+            `Price: ${Number(item.price).toLocaleString('en-GB')} MossCoins\n` +
             `Stock: ${item.stock}/${item.initialStock}`
         );
     });
@@ -876,7 +1077,7 @@ function summarizeGlobalResults(results) {
 }
 
 async function handleModal(interaction) {
-    if (!interaction.customId.startsWith('adminmodal_')) return false;
+    if (!interaction.customId?.startsWith('adminmodal_')) return false;
 
     if (!isAdmin(interaction)) {
         await interaction.reply({
@@ -894,87 +1095,137 @@ async function handleModal(interaction) {
         let result = 'Operation completed successfully.';
 
         switch (action) {
-            case 'givecoins':
-                result = `New balance: ${admin.giveCoins(
-                    getText(interaction, 'userId'),
-                    getNumber(interaction, 'amount', 1)
-                )} MossCoins`;
-                break;
+            case 'givecoins': {
+                const userId = getText(interaction, 'userId');
+                const amount = getNumber(interaction, 'amount', 1);
+                const balance = admin.giveCoins(userId, amount);
+                const name = await getGuildMemberName(interaction.guild, userId);
 
-            case 'removecoins':
-                result = `New balance: ${admin.removeCoins(
-                    getText(interaction, 'userId'),
-                    getNumber(interaction, 'amount', 1)
-                )} MossCoins`;
+                result = `Gave ${amount.toLocaleString('en-GB')} MossCoins to **${name}**.\nNew balance: ${balance.toLocaleString('en-GB')} MossCoins.`;
                 break;
+            }
 
-            case 'setcoins':
-                result = `New balance: ${admin.setCoins(
-                    getText(interaction, 'userId'),
-                    getNumber(interaction, 'amount')
-                )} MossCoins`;
-                break;
+            case 'removecoins': {
+                const userId = getText(interaction, 'userId');
+                const amount = getNumber(interaction, 'amount', 1);
+                const balance = admin.removeCoins(userId, amount);
+                const name = await getGuildMemberName(interaction.guild, userId);
 
-            case 'givecard':
-                admin.giveCard(
-                    getText(interaction, 'userId'),
-                    getText(interaction, 'cardId'),
-                    getNumber(interaction, 'amount', 1)
-                );
+                result = `Removed ${amount.toLocaleString('en-GB')} MossCoins from **${name}**.\nNew balance: ${balance.toLocaleString('en-GB')} MossCoins.`;
                 break;
+            }
 
-            case 'removecard':
-                admin.removePlayerCard(
-                    getText(interaction, 'userId'),
-                    getText(interaction, 'cardId'),
-                    getNumber(interaction, 'amount', 1)
-                );
+            case 'setcoins': {
+                const userId = getText(interaction, 'userId');
+                const amount = getNumber(interaction, 'amount');
+                const balance = admin.setCoins(userId, amount);
+                const name = await getGuildMemberName(interaction.guild, userId);
+
+                result = `Set **${name}**'s balance to ${balance.toLocaleString('en-GB')} MossCoins.`;
                 break;
+            }
+
+            case 'givecard': {
+                const userId = getText(interaction, 'userId');
+                const cardId = getText(interaction, 'cardId');
+                const amount = getNumber(interaction, 'amount', 1, 100);
+                const card = admin.giveCard(userId, cardId, amount);
+                const name = await getGuildMemberName(interaction.guild, userId);
+
+                result = `Gave ${amount} × **${card.displayName || card.name}** to **${name}**.`;
+                break;
+            }
+
+            case 'removecard': {
+                const userId = getText(interaction, 'userId');
+                const cardId = getText(interaction, 'cardId');
+                const amount = getNumber(interaction, 'amount', 1, 100);
+                const card = admin.removePlayerCard(userId, cardId, amount);
+                const name = await getGuildMemberName(interaction.guild, userId);
+
+                result = `Removed ${amount} × **${card.displayName || card.name}** from **${name}**.`;
+                break;
+            }
 
             case 'createcard': {
                 const details = getJSON(interaction, 'details');
-                admin.createCard(details);
-                result = `Created **${details.displayName || details.name}**.`;
+
+                if (Array.isArray(details)) {
+                    throw new Error('Card details must be a JSON object, not an array.');
+                }
+
+                const card = admin.createCard(details);
+                result = `Created **${card.displayName || card.name}**.\nCard ID: \`${card.id}\``;
                 break;
             }
 
-            case 'editcard':
-                admin.editCard(
-                    getText(interaction, 'cardId'),
-                    getJSON(interaction, 'changes')
-                );
+            case 'editcard': {
+                const cardId = getText(interaction, 'cardId');
+                const changes = getJSON(interaction, 'changes');
+
+                if (Array.isArray(changes)) {
+                    throw new Error('Card changes must be a JSON object.');
+                }
+
+                const card = admin.editCard(cardId, changes);
+                result = `Updated **${card.displayName || card.name}** (\`${card.id}\`).`;
                 break;
+            }
 
             case 'deletecard':
                 admin.deleteCard(getText(interaction, 'cardId'));
+                result = 'Card deleted. Cards owned by players or referenced by pack odds cannot be deleted.';
                 break;
 
             case 'createpack': {
-                const pack = admin.createPack(
-                    getText(interaction, 'packId'),
-                    getJSON(interaction, 'details')
-                );
-                result = `Created **${pack.name}**. It is disabled until configured.`;
+                const packId = getText(interaction, 'packId');
+                const details = getJSON(interaction, 'details');
+
+                if (Array.isArray(details)) {
+                    throw new Error('Pack details must be a JSON object.');
+                }
+
+                const pack = admin.createPack(packId, details);
+                result = `Created **${pack.name}**. It is disabled until enabled in the Pack Manager.`;
                 break;
             }
 
-            case 'editpack':
-                admin.editPack(
+            case 'editpack': {
+                const changes = getJSON(interaction, 'changes');
+
+                if (Array.isArray(changes)) {
+                    throw new Error('Pack changes must be a JSON object.');
+                }
+
+                const pack = admin.editPack(
                     getText(interaction, 'packId'),
-                    getJSON(interaction, 'changes')
+                    changes
                 );
+
+                result = `Updated **${pack.name}**.`;
                 break;
+            }
 
             case 'deletepack':
                 admin.deletePack(getText(interaction, 'packId'));
+                result = 'Pack deleted and removed from the Special Shop if it was listed.';
                 break;
 
-            case 'editodds':
+            case 'editodds': {
+                const odds = getJSON(interaction, 'odds');
+
+                if (!Array.isArray(odds)) {
+                    throw new Error('Odds must be a JSON array.');
+                }
+
                 admin.setPackOdds(
                     getText(interaction, 'packId'),
-                    getJSON(interaction, 'odds')
+                    odds
                 );
+
+                result = 'Pack odds updated. The total chance was validated at 100%.';
                 break;
+            }
 
             case 'toggle_shop': {
                 const value = getText(interaction, 'enabled').toLowerCase();
@@ -1021,6 +1272,7 @@ async function handleModal(interaction) {
 
             case 'removeshoppack':
                 admin.removeSpecialShopPack(getText(interaction, 'packId'));
+                result = 'Pack removed from the Special Shop.';
                 break;
 
             case 'editshoppackprice':
@@ -1028,6 +1280,7 @@ async function handleModal(interaction) {
                     getText(interaction, 'packId'),
                     getNumber(interaction, 'price')
                 );
+                result = 'Special Shop pack price updated.';
                 break;
 
             case 'toggle_cardshop': {
@@ -1086,9 +1339,13 @@ async function handleModal(interaction) {
             }
 
             case 'createcategory': {
-                const created = admin.createCategory(
-                    getJSON(interaction, 'details')
-                );
+                const details = getJSON(interaction, 'details');
+
+                if (Array.isArray(details)) {
+                    throw new Error('Category details must be a JSON object.');
+                }
+
+                const created = admin.createCategory(details);
 
                 result =
                     `Created ${created.emoji || '🎴'} **${created.name}** ` +
@@ -1098,13 +1355,26 @@ async function handleModal(interaction) {
             }
 
             case 'editcategory': {
+                const changes = getJSON(interaction, 'changes');
+
+                if (Array.isArray(changes)) {
+                    throw new Error('Category changes must be a JSON object.');
+                }
+
+                if (Object.prototype.hasOwnProperty.call(changes, 'id')) {
+                    throw new Error(
+                        'Category IDs cannot be edited. They are permanent internal identifiers.'
+                    );
+                }
+
                 const updated = admin.editCategory(
                     getText(interaction, 'categoryId'),
-                    getJSON(interaction, 'changes')
+                    changes
                 );
 
                 result =
-                    `Updated ${updated.emoji || '🎴'} **${updated.name}**. ` +
+                    `Updated ${updated.emoji || '🎴'} **${updated.name}**.\n` +
+                    `Binder section: \`${updated.binderSection}\` · ` +
                     `Base price: ${Number(updated.basePrice).toLocaleString('en-GB')} MossCoins.`;
                 break;
             }
@@ -1131,6 +1401,10 @@ async function handleModal(interaction) {
                 if (type === 'coins') {
                     const amount = Number(value);
 
+                    if (!Number.isSafeInteger(amount) || amount < 0) {
+                        throw new Error('Coin rewards must be a non-negative whole number.');
+                    }
+
                     weekly.setReward(dayIndex, {
                         type: 'coins',
                         amount
@@ -1140,13 +1414,19 @@ async function handleModal(interaction) {
                         `${weekly.DAYS[dayIndex]} reward set to ` +
                         `${amount.toLocaleString('en-GB')} MossCoins.`;
                 } else if (type === 'card') {
+                    const card = cards.getCardById(value);
+
+                    if (!card) {
+                        throw new Error('That card ID does not exist.');
+                    }
+
                     weekly.setReward(dayIndex, {
                         type: 'card',
                         cardId: value
                     });
 
                     result =
-                        `${weekly.DAYS[dayIndex]} reward set to card ID ${value}.`;
+                        `${weekly.DAYS[dayIndex]} reward set to **${card.displayName || card.name}**.`;
                 } else {
                     throw new Error('Reward type must be coins or card.');
                 }
@@ -1155,13 +1435,19 @@ async function handleModal(interaction) {
             }
 
             case 'creategift': {
+                const contents = getJSON(interaction, 'contents');
+
+                if (Array.isArray(contents)) {
+                    throw new Error('Gift contents must be a JSON object.');
+                }
+
                 const created = gifts.createGift(
                     getText(interaction, 'name'),
-                    getJSON(interaction, 'contents')
+                    contents
                 );
 
                 if (!created.success) {
-                    throw new Error('Invalid gift. Check its name and contents.');
+                    throw new Error('Invalid gift. Check its name, card IDs, pack IDs, amounts and MossCoins.');
                 }
 
                 result = `Created gift template **${created.gift.name}**.\nID: \`${created.gift.id}\``;
@@ -1169,16 +1455,22 @@ async function handleModal(interaction) {
             }
 
             case 'editgift': {
+                const changes = getJSON(interaction, 'changes');
+
+                if (Array.isArray(changes)) {
+                    throw new Error('Gift changes must be a JSON object.');
+                }
+
                 const updated = gifts.editGift(
                     getText(interaction, 'giftId'),
-                    getJSON(interaction, 'changes')
+                    changes
                 );
 
                 if (!updated.success) {
                     throw new Error(
                         updated.reason === 'not_found'
                             ? 'Gift template not found.'
-                            : 'Invalid gift changes.'
+                            : 'Invalid gift changes. Check the name and contents.'
                     );
                 }
 
@@ -1203,7 +1495,7 @@ async function handleModal(interaction) {
                 const userId = getText(interaction, 'userId');
 
                 if (!/^\d{17,20}$/.test(userId)) {
-                    throw new Error('Please enter a valid Discord user ID.');
+                    throw new Error('The username could not be resolved. Try their exact server display name or Discord user ID.');
                 }
 
                 const delivery = await gifts.deliverGift(
@@ -1217,7 +1509,9 @@ async function handleModal(interaction) {
                     throw new Error(delivery.reason || 'Gift delivery could not be created.');
                 }
 
-                result = `Sent gift to user ${userId}.\n${formatGiftDelivery(delivery)}`;
+                const name = await getGuildMemberName(interaction.guild, userId);
+
+                result = `Sent gift to **${name}**.\n${formatGiftDelivery(delivery)}`;
                 break;
             }
 
@@ -1239,7 +1533,7 @@ async function handleModal(interaction) {
                     throw new Error(delivery.reason || 'Gift delivery could not be created.');
                 }
 
-                result = `Processed gift delivery for server ${guildId}.\n${formatGiftDelivery(delivery)}`;
+                result = `Processed gift delivery for server \`${guildId}\`.\n${formatGiftDelivery(delivery)}`;
                 break;
             }
 
@@ -1351,6 +1645,7 @@ async function handleModal(interaction) {
         await interaction.editReply(`✅ ${result}`);
     } catch (error) {
         console.error('Admin panel error:', error);
+
         await interaction.editReply(
             `❌ ${error.message || 'Something went wrong.'}`
         );
