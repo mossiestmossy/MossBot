@@ -197,9 +197,9 @@ module.exports = {
                 await i.deferUpdate();
 
                 try {
-                    const config = market.readMarket();
+                    const currentConfig = market.readMarket();
 
-                    if (!config.enabled) {
+                    if (!currentConfig.enabled) {
                         collector.stop();
 
                         return message.edit({
@@ -215,23 +215,31 @@ module.exports = {
                         throw new Error('That card is no longer available.');
                     }
 
-                    const user = economy.getUser(i.user.id);
                     const price = listing.marketValue;
 
-                    if (user.coins < price) {
-                        processing = false;
+                    // Deduct the coins and add the card atomically.
+                    const purchase = economy.purchaseDailyShopCard(
+                        i.user.id,
+                        listing.cardId,
+                        price
+                    );
 
-                        return message.edit({
-                            ...getPayload(),
-                            content:
-                                `❌ You need **${price.toLocaleString()} MossCoins**.\n` +
-                                `Your balance is **${user.coins.toLocaleString()} MossCoins**.`
-                        });
+                    if (!purchase.success) {
+                        if (purchase.reason === 'funds') {
+                            processing = false;
+
+                            return message.edit({
+                                ...getPayload(),
+                                content:
+                                    `❌ You need **${price.toLocaleString()} MossCoins**.\n` +
+                                    `Your balance is **${purchase.balance.toLocaleString()} MossCoins**.`
+                            });
+                        }
+
+                        throw new Error(
+                            'The purchase could not be completed. Your balance has not been charged.'
+                        );
                     }
-
-                    // Charge and add the card.
-                    economy.addCoins(i.user.id, -price);
-                    economy.addCard(i.user.id, listing.cardId);
 
                     collector.stop();
 
@@ -245,6 +253,7 @@ module.exports = {
                     });
 
                     await interaction.deleteReply().catch(() => {});
+
                 } catch (error) {
                     console.error('Card Shop purchase error:', error);
                     processing = false;
