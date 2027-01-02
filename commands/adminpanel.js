@@ -114,9 +114,10 @@ function section(sectionName, page = 0, guildId = null) {
     if (sectionName === 'categories') {
         try {
             const allCategories = categories.getCategories();
+
             const categoryLines = allCategories.map(category =>
                 `${category.emoji || '🎴'} **${category.name}** (\`${category.id}\`)\n` +
-                `Binder: ${category.binderSection} · Base price: ${Number(category.basePrice).toLocaleString()} MossCoins`
+                `Binder: ${category.binderSection} · Base price: ${Number(category.basePrice).toLocaleString('en-GB')} MossCoins`
             );
 
             embed.addFields({
@@ -241,6 +242,7 @@ function section(sectionName, page = 0, guildId = null) {
         try {
             const shop = admin.getCardShop();
             const listings = shop.listings || [];
+            const allCategories = categories.getCategories();
 
             const totalPages = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
             page = Math.max(0, Math.min(page, totalPages - 1));
@@ -268,9 +270,9 @@ function section(sectionName, page = 0, guildId = null) {
 
                 return (
                     `• **${name}** (${item.card.category})\n` +
-                    `Base: ${item.basePrice.toLocaleString()} · ` +
-                    `Current: **${item.marketValue.toLocaleString()}** MossCoins\n` +
-                    `Global copies: ${item.supply.toLocaleString()}`
+                    `Base: ${item.basePrice.toLocaleString('en-GB')} · ` +
+                    `Current: **${item.marketValue.toLocaleString('en-GB')}** MossCoins\n` +
+                    `Global copies: ${item.supply.toLocaleString('en-GB')}`
                 );
             }).join('\n\n');
 
@@ -284,13 +286,23 @@ function section(sectionName, page = 0, guildId = null) {
                 value: `${page + 1} of ${totalPages}`
             });
 
+            const categoryPriceLines = allCategories.map(category =>
+                `${category.emoji || '🎴'} **${category.name}:** ` +
+                `${Number(category.basePrice).toLocaleString('en-GB')} MossCoins`
+            );
+
             embed.addFields({
-                name: 'Default Base Prices',
+                name: 'Category Base Prices',
+                value: categoryPriceLines.join('\n').slice(0, 1024) ||
+                    'No categories have been configured.'
+            });
+
+            embed.addFields({
+                name: 'How pricing works',
                 value:
-                    'Normal: 50\n' +
-                    'Mains: 275\n' +
-                    'Lethals: 1,000\n' +
-                    'Special: 1,250 minimum'
+                    'Each category has its own minimum base price. ' +
+                    'These values are managed in the Categories section. ' +
+                    'The market value then adjusts according to global card supply.'
             });
 
             components = [
@@ -346,7 +358,7 @@ function section(sectionName, page = 0, guildId = null) {
                     `**${gift.name}**\n` +
                     `ID: \`${gift.id}\`\n` +
                     `Cards: ${cardCount} · Packs: ${packCount} · ` +
-                    `MossCoins: ${coins.toLocaleString()}`
+                    `MossCoins: ${coins.toLocaleString('en-GB')}`
                 );
             }).join('\n\n');
 
@@ -373,8 +385,6 @@ function section(sectionName, page = 0, guildId = null) {
                     : 'No gift deliveries yet.'
             });
 
-            // Four rows here, plus the Back row added below.
-            // Discord allows a maximum of five component rows.
             components = [
                 row(
                     button('admin_action_creategift', 'Create Gift', ButtonStyle.Success),
@@ -450,7 +460,7 @@ function section(sectionName, page = 0, guildId = null) {
 
                 return (
                     `**${index + 1}. ${card.displayName || card.name}**\n` +
-                    `Price: ${item.price.toLocaleString()} MossCoins\n` +
+                    `Price: ${item.price.toLocaleString('en-GB')} MossCoins\n` +
                     `Stock: ${item.stock}/${item.initialStock}`
                 );
             }).join('\n\n');
@@ -545,7 +555,7 @@ function section(sectionName, page = 0, guildId = null) {
 
                     if (!pack) return null;
 
-                    return `• **${pack.name}** (\`${item.packId}\`) — ${item.price.toLocaleString()} MossCoins`;
+                    return `• **${pack.name}** (\`${item.packId}\`) — ${item.price.toLocaleString('en-GB')} MossCoins`;
                 })
                 .filter(Boolean);
 
@@ -735,18 +745,12 @@ function getModal(action) {
 
         creategift: () => makeModal('creategift', 'Create Gift Template', [
             short('name', 'Gift name'),
-            paragraph(
-                'contents',
-                'Contents JSON: cards, packs and coins'
-            )
+            paragraph('contents', 'Contents JSON: cards, packs and coins')
         ]),
 
         editgift: () => makeModal('editgift', 'Edit Gift Template', [
             short('giftId', 'Existing gift template ID'),
-            paragraph(
-                'changes',
-                'JSON changes: name and/or contents'
-            )
+            paragraph('changes', 'JSON changes: name and/or contents')
         ]),
 
         deletegift: () => makeModal('deletegift', 'Delete Gift Template', [
@@ -761,7 +765,9 @@ function getModal(action) {
         sendgiftserver: () => makeModal('sendgiftserver', 'Send Gift to Server', [
             short('giftId', 'Saved gift template ID'),
             short('guildId', 'Server Discord ID')
-        ]),        sendgiftglobal: () => makeModal('sendgiftglobal', 'Send Gift to Everyone', [
+        ]),
+
+        sendgiftglobal: () => makeModal('sendgiftglobal', 'Send Gift to Everyone', [
             short('giftId', 'Saved gift template ID')
         ]),
 
@@ -824,7 +830,7 @@ function buildDailyShopAnnouncement() {
 
         return (
             `**${index + 1}. ${name}**\n` +
-            `Price: ${item.price.toLocaleString()} MossCoins\n` +
+            `Price: ${item.price.toLocaleString('en-GB')} MossCoins\n` +
             `Stock: ${item.stock}/${item.initialStock}`
         );
     });
@@ -997,7 +1003,7 @@ async function handleModal(interaction) {
                 const message =
                     `A new pack has arrived in the Special Shop!\n\n` +
                     `**Pack:** ${pack.name}\n` +
-                    `**Price:** ${price.toLocaleString()} MossCoins\n` +
+                    `**Price:** ${price.toLocaleString('en-GB')} MossCoins\n` +
                     `**Cards per opening:** ${pack.amount}\n\n` +
                     `**Odds:**\n${buildPackOddsText(pack)}`;
 
@@ -1044,8 +1050,8 @@ async function handleModal(interaction) {
 
                 result =
                     `Added **${listing.card.displayName || listing.card.name}** to the Card Shop.\n` +
-                    `Base price: ${listing.basePrice.toLocaleString()} MossCoins.\n` +
-                    `Current market value: ${listing.marketValue.toLocaleString()} MossCoins.`;
+                    `Base price: ${listing.basePrice.toLocaleString('en-GB')} MossCoins.\n` +
+                    `Current market value: ${listing.marketValue.toLocaleString('en-GB')} MossCoins.`;
                 break;
             }
 
@@ -1057,8 +1063,8 @@ async function handleModal(interaction) {
 
                 result =
                     `Updated **${listing.card.displayName || listing.card.name}**.\n` +
-                    `New base price: ${listing.basePrice.toLocaleString()} MossCoins.\n` +
-                    `Current market value: ${listing.marketValue.toLocaleString()} MossCoins.`;
+                    `New base price: ${listing.basePrice.toLocaleString('en-GB')} MossCoins.\n` +
+                    `Current market value: ${listing.marketValue.toLocaleString('en-GB')} MossCoins.`;
                 break;
             }
 
@@ -1087,7 +1093,7 @@ async function handleModal(interaction) {
                 result =
                     `Created ${created.emoji || '🎴'} **${created.name}** ` +
                     `(\`${created.id}\`). Base price: ` +
-                    `${Number(created.basePrice).toLocaleString()} MossCoins.`;
+                    `${Number(created.basePrice).toLocaleString('en-GB')} MossCoins.`;
                 break;
             }
 
@@ -1099,7 +1105,7 @@ async function handleModal(interaction) {
 
                 result =
                     `Updated ${updated.emoji || '🎴'} **${updated.name}**. ` +
-                    `Base price: ${Number(updated.basePrice).toLocaleString()} MossCoins.`;
+                    `Base price: ${Number(updated.basePrice).toLocaleString('en-GB')} MossCoins.`;
                 break;
             }
 
@@ -1132,7 +1138,7 @@ async function handleModal(interaction) {
 
                     result =
                         `${weekly.DAYS[dayIndex]} reward set to ` +
-                        `${amount.toLocaleString()} MossCoins.`;
+                        `${amount.toLocaleString('en-GB')} MossCoins.`;
                 } else if (type === 'card') {
                     weekly.setReward(dayIndex, {
                         type: 'card',
@@ -1246,7 +1252,7 @@ async function handleModal(interaction) {
                 );
 
                 if (!delivery.delivery) {
-                    throw new Error(delivery.reason || 'Gift delivery could not be created.');
+                    throw new Error(delivery.reason || 'Global gift delivery could not be created.');
                 }
 
                 result = `Processed global gift delivery.\n${formatGiftDelivery(delivery)}`;

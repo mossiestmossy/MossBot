@@ -6,7 +6,7 @@ async function resolveUserId(guild, input) {
         throw new Error('Enter a Discord username or user ID.');
     }
 
-    // Keep supporting Discord IDs.
+    // Accept Discord IDs and mentions.
     const id = value.replace(/^<@!?(\d+)>$/, '$1');
 
     if (/^\d{17,20}$/.test(id)) {
@@ -14,7 +14,9 @@ async function resolveUserId(guild, input) {
     }
 
     if (!guild) {
-        throw new Error('Username lookup is only available inside a server. Use a Discord user ID instead.');
+        throw new Error(
+            'Username lookup is only available inside a server. Use a Discord user ID instead.'
+        );
     }
 
     let matches;
@@ -25,7 +27,9 @@ async function resolveUserId(guild, input) {
             limit: 10
         });
     } catch {
-        throw new Error('Could not search server members. Try using their Discord user ID.');
+        throw new Error(
+            'Could not search server members. Try using their Discord user ID.'
+        );
     }
 
     const exactMatches = [...matches.values()].filter(member =>
@@ -34,7 +38,9 @@ async function resolveUserId(guild, input) {
     );
 
     if (exactMatches.length === 0) {
-        throw new Error(`Couldn't find an exact match for "${value}" in this server.`);
+        throw new Error(
+            `Couldn't find an exact match for "${value}" in this server.`
+        );
     }
 
     if (exactMatches.length > 1) {
@@ -46,6 +52,64 @@ async function resolveUserId(guild, input) {
     return exactMatches[0].id;
 }
 
+async function withResolvedUserId(interaction) {
+    const actions = [
+        'givecoins',
+        'removecoins',
+        'setcoins',
+        'givecard',
+        'removecard',
+        'sendgiftuser'
+    ];
+
+    if (!interaction.customId?.startsWith('adminmodal_')) {
+        return interaction;
+    }
+
+    const action = interaction.customId.slice('adminmodal_'.length);
+
+    if (!actions.includes(action)) {
+        return interaction;
+    }
+
+    const input = interaction.fields.getTextInputValue('userId');
+    const resolvedId = await resolveUserId(interaction.guild, input);
+
+    const originalFields = interaction.fields;
+
+    const fieldsProxy = new Proxy(originalFields, {
+        get(target, property) {
+            if (property === 'getTextInputValue') {
+                return id => {
+                    if (id === 'userId') return resolvedId;
+                    return target.getTextInputValue(id);
+                };
+            }
+
+            const value = Reflect.get(target, property, target);
+
+            return typeof value === 'function'
+                ? value.bind(target)
+                : value;
+        }
+    });
+
+    return new Proxy(interaction, {
+        get(target, property) {
+            if (property === 'fields') {
+                return fieldsProxy;
+            }
+
+            const value = Reflect.get(target, property, target);
+
+            return typeof value === 'function'
+                ? value.bind(target)
+                : value;
+        }
+    });
+}
+
 module.exports = {
-    resolveUserId
+    resolveUserId,
+    withResolvedUserId
 };

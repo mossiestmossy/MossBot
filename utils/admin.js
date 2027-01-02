@@ -571,13 +571,11 @@ function validateCardShopPrice(card, basePrice) {
     validateAmount(basePrice, 1, 1000000000);
 
     const category = validateCategory(card.category);
+    const minimumPrice = category.basePrice;
 
-    if (
-        category.binderSection === 'special' &&
-        basePrice < 1250
-    ) {
+    if (basePrice < minimumPrice) {
         throw new Error(
-            'Special-section cards must have a base price of at least 1,250 MossCoins.'
+            `${category.name} cards must have a base price of at least ${minimumPrice.toLocaleString('en-GB')} MossCoins.`
         );
     }
 }

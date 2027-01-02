@@ -14,6 +14,7 @@ const dailyshop = require('./utils/dailyshop');
 const announcements = require('./utils/announcements');
 const cards = require('./utils/cards');
 const weekly = require('./utils/weeklyrewards');
+const adminusers = require('./utils/adminusers');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
@@ -359,7 +360,10 @@ client.on(Events.InteractionCreate, async interaction => {
       const adminCommand = client.commands.get('admin');
 
       if (adminCommand?.handleModal) {
-        await adminCommand.handleModal(interaction);
+        const resolvedInteraction =
+          await adminusers.withResolvedUserId(interaction);
+
+        await adminCommand.handleModal(resolvedInteraction);
       } else {
         await interaction.reply({
           content: 'The admin panel form handler is not available yet.',
