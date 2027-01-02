@@ -1,0 +1,59 @@
+
+[
+  {
+    "id": "normal",
+    "name": "Normal",
+    "colour": "#D5D5D5",
+    "emoji": "⬜",
+    "binderSection": "normal"
+  },
+  {
+    "id": "mains",
+    "name": "Mains",
+    "colour": "#8EC5FF",
+    "emoji": "🟦",
+    "binderSection": "mains"
+  },
+  {
+    "id": "lethals",
+    "name": "Lethals",
+    "colour": "#F08B8B",
+    "emoji": "🟥",
+    "binderSection": "lethals"
+  },
+  {
+    "id": "special",
+    "name": "Special",
+    "colour": "#F2D06B",
+    "emoji": "🟨",
+    "binderSection": "special"
+  },
+  {
+    "id": "normaloc",
+    "name": "Normal OC",
+    "colour": "#78A878",
+    "emoji": "🌿",
+    "binderSection": "normal"
+  },
+  {
+    "id": "mainoc",
+    "name": "Main OC",
+    "colour": "#3977D5",
+    "emoji": "💙",
+    "binderSection": "mains"
+  },
+  {
+    "id": "lethaloc",
+    "name": "Lethal OC",
+    "colour": "#D54444",
+    "emoji": "❤️",
+    "binderSection": "lethals"
+  },
+  {
+    "id": "specialoc",
+    "name": "Special OC",
+    "colour": "#D6A62C",
+    "emoji": "⭐",
+    "binderSection": "special"
+  }
+]

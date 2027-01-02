@@ -5,6 +5,7 @@ const path = require('node:path');
 const economy = require('./economy');
 const cards = require('./cards');
 const market = require('./market');
+const categories = require('./categories');
 
 const root = path.join(__dirname, '..');
 const dataFolder = path.join(root, 'data');
@@ -23,7 +24,9 @@ function readJSON(file, fallback) {
     try {
         return JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
-        throw new Error(`Could not read ${path.basename(file)}. Check its JSON format.`);
+        throw new Error(
+            `Could not read ${path.basename(file)}. Check its JSON format.`
+        );
     }
 }
 
@@ -33,7 +36,18 @@ function writeJSON(file, data) {
     fs.renameSync(temporary, file);
 }
 
+function validateCategory(categoryId) {
+    const category = categories.getCategory(categoryId);
+
+    if (!category) {
+        throw new Error(`Invalid category: ${categoryId}`);
+    }
+
+    return category;
+}
+
 // DEFAULT PACKS
+
 const defaultPacks = {
     packs: {
         common: {
@@ -147,7 +161,9 @@ function validateAmount(amount, minimum = 0, maximum = 1000000000) {
         amount < minimum ||
         amount > maximum
     ) {
-        throw new Error(`Amount must be a whole number between ${minimum} and ${maximum}.`);
+        throw new Error(
+            `Amount must be a whole number between ${minimum} and ${maximum}.`
+        );
     }
 }
 
@@ -194,13 +210,10 @@ function createCard(details) {
         throw new Error('Card name and category are required.');
     }
 
-    const category = details.category.toLowerCase();
+    const category = String(details.category).trim().toLowerCase();
+    validateCategory(category);
 
-    if (!['normal', 'mains', 'lethals', 'special'].includes(category)) {
-        throw new Error('Invalid card category.');
-    }
-
-    const name = details.name.trim();
+    const name = String(details.name).trim();
 
     if (!name) {
         throw new Error('Card name cannot be empty.');
@@ -235,12 +248,8 @@ function editCard(cardId, changes) {
     }
 
     if (changes.category !== undefined) {
-        const category = String(changes.category).toLowerCase();
-
-        if (!['normal', 'mains', 'lethals', 'special'].includes(category)) {
-            throw new Error('Invalid card category.');
-        }
-
+        const category = String(changes.category).trim().toLowerCase();
+        validateCategory(category);
         allowed.category = category;
     }
 
@@ -272,7 +281,9 @@ function deleteCard(cardId) {
 
     for (const user of Object.values(data.users || {})) {
         if ((user.cards || {})[cardId] > 0) {
-            throw new Error('A player owns this card. Remove all copies before deleting it.');
+            throw new Error(
+                'A player owns this card. Remove all copies before deleting it.'
+            );
         }
     }
 
@@ -295,11 +306,39 @@ function deleteCard(cardId) {
     return cards.removeCardDefinition(cardId);
 }
 
+// CATEGORY MANAGEMENT
+
+function getCategories() {
+    return categories.getCategories();
+}
+
+function getCategory(id) {
+    return categories.getCategory(id);
+}
+
+function getBinderSections() {
+    return categories.getSections();
+}
+
+function createCategory(details) {
+    return categories.createCategory(details);
+}
+
+function editCategory(id, changes) {
+    return categories.editCategory(id, changes);
+}
+
+function deleteCategory(id) {
+    return categories.deleteCategory(id);
+}
+
 // PACK MANAGEMENT
 
 function createPack(id, details = {}) {
     if (!/^[a-z0-9_-]{2,30}$/i.test(id)) {
-        throw new Error('Pack ID must be 2–30 letters, numbers, underscores or hyphens.');
+        throw new Error(
+            'Pack ID must be 2–30 letters, numbers, underscores or hyphens.'
+        );
     }
 
     const data = getPacks();
@@ -313,7 +352,10 @@ function createPack(id, details = {}) {
         price: details.price ?? 0,
         amount: details.amount ?? 1,
         enabled: false,
-        odds: []
+        odds: [
+            { category: 'normal', chance: 50 },
+            { category: 'special', chance: 50 }
+        ]
     };
 
     validateAmount(data.packs[id].price);
@@ -395,18 +437,21 @@ function setPackOdds(id, entries) {
     let total = 0;
 
     const cleaned = entries.map(entry => {
-        if (!Number.isFinite(entry.chance) || entry.chance < 0) {
-            throw new Error('Every chance must be a valid non-negative number.');
+        if (
+            !Number.isFinite(entry.chance) ||
+            entry.chance < 0
+        ) {
+            throw new Error(
+                'Every chance must be a valid non-negative number.'
+            );
         }
 
         if (entry.cardId) {
             if (!cards.getCardById(entry.cardId)) {
                 throw new Error(`Card not found: ${entry.cardId}`);
             }
-        } else if (
-            !['normal', 'mains', 'lethals', 'special'].includes(entry.category)
-        ) {
-            throw new Error('Invalid card category in odds.');
+        } else {
+            validateCategory(entry.category);
         }
 
         total += entry.chance;
@@ -419,7 +464,9 @@ function setPackOdds(id, entries) {
     });
 
     if (Math.abs(total - 100) > 0.000001) {
-        throw new Error(`Odds must total exactly 100%. Current total: ${total}%.`);
+        throw new Error(
+            `Odds must total exactly 100%. Current total: ${total}%.`
+        );
     }
 
     pack.odds = cleaned;
@@ -451,7 +498,9 @@ function addSpecialShopPack(packId, price) {
     }
 
     if (!pack.enabled) {
-        throw new Error('Enable this pack in the Pack Manager before adding it to the Special Shop.');
+        throw new Error(
+            'Enable this pack in the Pack Manager before adding it to the Special Shop.'
+        );
     }
 
     const shop = getSpecialShop();
@@ -518,18 +567,31 @@ function setCardShopEnabled(enabled) {
     return market.setEnabled(enabled);
 }
 
+function validateCardShopPrice(card, basePrice) {
+    validateAmount(basePrice, 1, 1000000000);
+
+    const category = validateCategory(card.category);
+
+    if (
+        category.binderSection === 'special' &&
+        basePrice < 1250
+    ) {
+        throw new Error(
+            'Special-section cards must have a base price of at least 1,250 MossCoins.'
+        );
+    }
+}
+
 function addCardShopListing(cardId, basePrice) {
     const card = cards.getCardById(cardId);
 
     if (!card) {
-        throw new Error('Card not found. Create it in the Cards section first.');
+        throw new Error(
+            'Card not found. Create it in the Cards section first.'
+        );
     }
 
-    validateAmount(basePrice, 1, 1000000000);
-
-    if (card.category === 'special' && basePrice < 1250) {
-        throw new Error('Special cards must have a base price of at least 1,250 MossCoins.');
-    }
+    validateCardShopPrice(card, basePrice);
 
     return market.addListing(cardId, basePrice);
 }
@@ -541,11 +603,7 @@ function editCardShopPrice(cardId, basePrice) {
         throw new Error('Card not found.');
     }
 
-    validateAmount(basePrice, 1, 1000000000);
-
-    if (card.category === 'special' && basePrice < 1250) {
-        throw new Error('Special cards must have a base price of at least 1,250 MossCoins.');
-    }
+    validateCardShopPrice(card, basePrice);
 
     return market.editBasePrice(cardId, basePrice);
 }
@@ -573,6 +631,13 @@ module.exports = {
     createCard,
     editCard,
     deleteCard,
+
+    getCategories,
+    getCategory,
+    getBinderSections,
+    createCategory,
+    editCategory,
+    deleteCategory,
 
     createPack,
     editPack,

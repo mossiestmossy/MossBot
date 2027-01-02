@@ -1,9 +1,11 @@
+
 const fs = require('node:fs');
 const path = require('node:path');
 
 const cards = require('./cards');
 const market = require('./market');
 const economy = require('./economy');
+const categorySystem = require('./categories');
 
 const dataFolder = path.join(__dirname, '..', 'data');
 const shopFile = path.join(dataFolder, 'dailyshop.json');
@@ -47,7 +49,13 @@ function readShop() {
     }
 
     try {
-        return JSON.parse(fs.readFileSync(shopFile, 'utf8'));
+        const data = JSON.parse(fs.readFileSync(shopFile, 'utf8'));
+
+        if (!data || !Array.isArray(data.items)) {
+            throw new Error();
+        }
+
+        return data;
     } catch {
         throw new Error('dailyshop.json contains invalid JSON.');
     }
@@ -70,8 +78,17 @@ function getCardMarketData(card) {
     };
 }
 
-function getStockLimit(category, basePrice, marketValue) {
-    const startingStock = BASE_STOCK[category] || 1;
+function getCategorySection(categoryId) {
+    const category = categorySystem.getCategory(categoryId);
+
+    return category
+        ? category.binderSection || category.id
+        : categoryId;
+}
+
+function getStockLimit(categoryId, basePrice, marketValue) {
+    const section = getCategorySection(categoryId);
+    const startingStock = BASE_STOCK[section] || 1;
 
     const valueMultiplier = Math.sqrt(
         basePrice / Math.max(1, marketValue)
@@ -82,7 +99,7 @@ function getStockLimit(category, basePrice, marketValue) {
         Math.floor(startingStock * valueMultiplier)
     );
 
-    if (category === 'special') {
+    if (section === 'special') {
         stock = Math.min(stock, 2);
     }
 

@@ -1,6 +1,8 @@
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const categories = require('./categories');
 
 const cardsFolder = path.join(__dirname, '..', 'cards');
 const dataFolder = path.join(__dirname, '..', 'data');
@@ -8,22 +10,19 @@ const cardsFile = path.join(dataFolder, 'cards.json');
 
 // Generate consistent IDs from card names.
 function makeId(name) {
-    return name.toLowerCase()
+    return String(name).toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
 }
 
 // The original 44 Toons.
 const originalCards = [
-    // NORMAL
     'Blot', 'Boxten', 'Brightney', 'Brusha',
     'Connie', 'Cosmo', 'Finn', 'Flutter',
     'Gigi', 'Glisten', 'Goob', 'Looey',
     'Poppy', 'Razzle & Dazzle', 'Rodger', 'Scraps',
     'Shrimpo', 'Squirm', 'Teagan', 'Tisha',
     'Toodles', 'Waxwell', 'Yatta',
-
-    // EVENT NORMAL
     'Coal', 'Cocoa', 'Eclipse', 'Eggson',
     'Flyte', 'Ginger', 'Ribecca', 'Rudie',
     'Soulvester'
@@ -59,7 +58,6 @@ const lethalCards = [
     image: `lethals/${name}.png`
 }));
 
-// Initial Full Art cards.
 const specialCards = [
     'Dessa',
     'Dioda',
@@ -97,6 +95,17 @@ function saveCards(cards) {
     fs.renameSync(tempFile, cardsFile);
 }
 
+// Check that a category exists.
+function validateCategory(category) {
+    const result = categories.getCategory(category);
+
+    if (!result) {
+        throw new Error(`Unknown card category: ${category}`);
+    }
+
+    return result;
+}
+
 // Load the database, creating it if necessary.
 function loadCards() {
     fs.mkdirSync(dataFolder, { recursive: true });
@@ -131,6 +140,14 @@ function loadCards() {
         return starterCards;
     }
 
+    for (const card of cards) {
+        if (!card.id || !card.name || !card.category || !card.image) {
+            throw new Error('A card in cards.json is missing required fields.');
+        }
+
+        validateCategory(card.category);
+    }
+
     return cards;
 }
 
@@ -147,20 +164,26 @@ function getCardById(id) {
     return getAllCards().find(card => card.id === id) || null;
 }
 
-// Find a card image, using a placeholder if necessary.
+// Find a card image, using category and section placeholders.
 function getCardImage(card) {
-    const image = card.file;
+    const image = card.file || path.join(cardsFolder, card.image);
 
     if (image && fs.existsSync(image)) {
         return image;
     }
 
-    const placeholder = card.category === 'special'
-        ? path.join(cardsFolder, 'special', 'placeholder.png')
-        : path.join(cardsFolder, card.category, 'placeholder.png');
+    const category = validateCategory(card.category);
 
-    if (fs.existsSync(placeholder)) {
-        return placeholder;
+    const placeholderPaths = [
+        path.join(cardsFolder, category.id, 'placeholder.png'),
+        path.join(cardsFolder, category.binderSection, 'placeholder.png'),
+        path.join(cardsFolder, 'placeholder.png')
+    ];
+
+    for (const placeholder of placeholderPaths) {
+        if (fs.existsSync(placeholder)) {
+            return placeholder;
+        }
     }
 
     throw new Error(
@@ -170,6 +193,8 @@ function getCardImage(card) {
 
 // Pick a random card from a category.
 function getRandomCard(category) {
+    validateCategory(category);
+
     const availableCards = getAllCards().filter(
         card => card.category === category
     );
@@ -183,12 +208,45 @@ function getRandomCard(category) {
     ];
 }
 
+// Get cards belonging to a category.
+function getCardsByCategory(category) {
+    validateCategory(category);
+
+    return getAllCards().filter(
+        card => card.category === category
+    );
+}
+
+// Get cards belonging to a Binder section.
+function getCardsBySection(sectionId) {
+    const sectionCategories = categories.getCategoriesForSection(sectionId);
+    const categoryIds = new Set(
+        sectionCategories.map(category => category.id)
+    );
+
+    return getAllCards().filter(
+        card => categoryIds.has(card.category)
+    );
+}
+
 // Add a new card to the database.
 function addCardDefinition(card) {
     const cards = loadCards();
 
+    if (!card || !card.name || !card.category) {
+        throw new Error('Card name and category are required.');
+    }
+
+    const name = String(card.name).trim();
+
+    if (!name) {
+        throw new Error('Card name cannot be empty.');
+    }
+
+    validateCategory(card.category);
+
     const id = card.id || (
-        `${card.category}:${makeId(card.name)}`
+        `${card.category}:${makeId(name)}`
     );
 
     if (cards.some(existing => existing.id === id)) {
@@ -197,11 +255,11 @@ function addCardDefinition(card) {
 
     const newCard = {
         id,
-        name: card.name,
-        displayName: card.displayName || card.name,
+        name,
+        displayName: card.displayName || name,
         category: card.category,
         edition: card.edition || 'standard',
-        image: card.image
+        image: card.image || `${card.category}/placeholder.png`
     };
 
     cards.push(newCard);
@@ -217,6 +275,13 @@ function updateCardDefinition(id, changes) {
 
     if (index === -1) {
         throw new Error('Card not found.');
+    }
+
+    if (
+        changes.category !== undefined &&
+        changes.category !== cards[index].category
+    ) {
+        validateCategory(changes.category);
     }
 
     cards[index] = {
@@ -247,6 +312,8 @@ module.exports = {
     getAllCards,
     getCardImage,
     getRandomCard,
+    getCardsByCategory,
+    getCardsBySection,
     getCardById,
     addCardDefinition,
     updateCardDefinition,

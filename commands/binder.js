@@ -3,7 +3,8 @@ const {
     SlashCommandBuilder,
     ActionRowBuilder,
     ButtonBuilder,
-    ButtonStyle
+    ButtonStyle,
+    StringSelectMenuBuilder
 } = require('discord.js');
 
 const fs = require('node:fs');
@@ -13,6 +14,7 @@ const { createCanvas, loadImage } = require('@napi-rs/canvas');
 
 const economy = require('../utils/economy');
 const cardSystem = require('../utils/cards');
+const categorySystem = require('../utils/categories');
 
 const cardsFolder = path.join(__dirname, '..', 'cards');
 const unownedPath = path.join(cardsFolder, 'unowned.png');
@@ -29,11 +31,10 @@ const PAGE_Y = 140;
 
 const PAGE_POSITIONS = [25, 1220];
 
-// Portrait-shaped card slots.
 const CARD_WIDTH = 250;
 const CARD_HEIGHT = 390;
 
-const SECTION_INFO = {
+const DEFAULT_SECTIONS = {
     normal: {
         name: 'Normal Toons',
         colour: '#D5D5D5',
@@ -66,6 +67,51 @@ const SECTION_INFO = {
 
 const imageCache = new Map();
 
+function darkenColour(hex) {
+    const value = hex.replace('#', '');
+
+    if (!/^[0-9a-fA-F]{6}$/.test(value)) {
+        return '#777777';
+    }
+
+    const number = parseInt(value, 16);
+
+    const red = Math.max(0, ((number >> 16) & 255) - 65);
+    const green = Math.max(0, ((number >> 8) & 255) - 65);
+    const blue = Math.max(0, (number & 255) - 65);
+
+    return '#' + [red, green, blue]
+        .map(channel => channel.toString(16).padStart(2, '0'))
+        .join('');
+}
+
+function getSectionInfo(sectionId) {
+    const section = categorySystem.getSections().find(
+        entry => entry.id === sectionId
+    );
+
+    if (!section) {
+        return null;
+    }
+
+    const defaults = DEFAULT_SECTIONS[sectionId];
+
+    return {
+        ...section,
+        name: defaults?.name || section.name,
+        colour: section.colour || defaults?.colour || '#D5D5D5',
+        dark: defaults?.dark || darkenColour(section.colour || '#D5D5D5'),
+        emoji: section.emoji || defaults?.emoji || '📁',
+        button: defaults?.button || ButtonStyle.Secondary
+    };
+}
+
+function getAvailableSections() {
+    return categorySystem.getSections()
+        .map(section => getSectionInfo(section.id))
+        .filter(Boolean);
+}
+
 function roundedRect(ctx, x, y, width, height, radius) {
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
@@ -91,7 +137,9 @@ function roundedRect(ctx, x, y, width, height, radius) {
 }
 
 async function getCachedImage(file) {
-    if (!file || !fs.existsSync(file)) return null;
+    if (!file || !fs.existsSync(file)) {
+        return null;
+    }
 
     if (!imageCache.has(file)) {
         imageCache.set(file, loadImage(file));
@@ -145,7 +193,7 @@ function drawFallback(ctx, x, y, width, height, label) {
     ctx.restore();
 }
 
-function drawPageBackground(ctx, pageX, category, section) {
+function drawPageBackground(ctx, pageX, section) {
     ctx.save();
 
     roundedRect(
@@ -159,7 +207,7 @@ function drawPageBackground(ctx, pageX, category, section) {
 
     ctx.clip();
 
-    if (category === 'mains') {
+    if (section.id === 'mains') {
         const gradient = ctx.createLinearGradient(
             pageX,
             PAGE_Y,
@@ -208,7 +256,7 @@ function drawPageBackground(ctx, pageX, category, section) {
 }
 
 async function drawCard(ctx, card, user, x, y, section) {
-    const owned = (user.cards[card.id] || 0) > 0;
+    const owned = (user.cards?.[card.id] || 0) > 0;
 
     ctx.save();
 
@@ -309,8 +357,8 @@ function drawEmptySlot(ctx, x, y, section) {
     ctx.restore();
 }
 
-async function generateBinder(user, category, spread) {
-    const section = SECTION_INFO[category];
+async function generateBinder(user, sectionId, spread) {
+    const section = getSectionInfo(sectionId);
 
     if (!section) {
         throw new Error('Invalid binder section.');
@@ -319,14 +367,10 @@ async function generateBinder(user, category, spread) {
     const canvas = createCanvas(WIDTH, HEIGHT);
     const ctx = canvas.getContext('2d');
 
-    const allCards = cardSystem.getAllCards();
-
-    const cards = allCards.filter(
-        card => card.category === category
-    );
+    const cards = cardSystem.getCardsBySection(sectionId);
 
     const totalOwned = cards.filter(
-        card => (user.cards[card.id] || 0) > 0
+        card => (user.cards?.[card.id] || 0) > 0
     ).length;
 
     const totalPages = Math.max(
@@ -366,16 +410,10 @@ async function generateBinder(user, category, spread) {
         112
     );
 
-    // Draw both pages.
     for (let side = 0; side < 2; side++) {
         const pageX = PAGE_POSITIONS[side];
 
-        drawPageBackground(
-            ctx,
-            pageX,
-            category,
-            section
-        );
+        drawPageBackground(ctx, pageX, section);
 
         ctx.fillStyle = '#292929';
         ctx.font = 'bold 28px Arial';
@@ -389,7 +427,6 @@ async function generateBinder(user, category, spread) {
 
         const pageStart = side * CARDS_PER_PAGE;
 
-        // 3 rows × 4 columns.
         for (let index = 0; index < CARDS_PER_PAGE; index++) {
             const card = spreadCards[pageStart + index];
 
@@ -450,7 +487,7 @@ async function generateBinder(user, category, spread) {
     };
 }
 
-function buildComponents(category, spread, totalSpreads) {
+function buildComponents(sectionId, spread, totalSpreads) {
     const pageRow = new ActionRowBuilder()
         .addComponents(
             new ButtonBuilder()
@@ -470,32 +507,48 @@ function buildComponents(category, spread, totalSpreads) {
 
     const sectionRow = new ActionRowBuilder();
 
-    for (const [key, info] of Object.entries(SECTION_INFO)) {
-        const label = {
-            normal: 'Normal',
-            mains: 'Mains',
-            lethals: 'Lethals',
-            special: 'Special'
-        }[key];
-
+    for (const [key, info] of Object.entries(DEFAULT_SECTIONS)) {
         sectionRow.addComponents(
             new ButtonBuilder()
                 .setCustomId(`binder_section_${key}`)
-                .setLabel(label)
+                .setLabel(info.name.replace(' Toons', '').replace(' Cards', ''))
                 .setEmoji(info.emoji)
                 .setStyle(info.button)
-                .setDisabled(category === key)
+                .setDisabled(sectionId === key)
         );
     }
 
-    return [pageRow, sectionRow];
+    const rows = [pageRow, sectionRow];
+
+    const customSections = getAvailableSections()
+        .filter(section => !DEFAULT_SECTIONS[section.id]);
+
+    if (customSections.length > 0) {
+        const menu = new StringSelectMenuBuilder()
+            .setCustomId('binder_custom_section')
+            .setPlaceholder('Open a custom Binder section...')
+            .addOptions(
+                customSections.slice(0, 25).map(section => ({
+                    label: section.name.slice(0, 100),
+                    description: `View ${section.name} cards`.slice(0, 100),
+                    value: section.id,
+                    emoji: section.emoji
+                }))
+            );
+
+        rows.push(
+            new ActionRowBuilder().addComponents(menu)
+        );
+    }
+
+    return rows;
 }
 
-function buildContent(category, spread, result) {
-    const section = SECTION_INFO[category];
+function buildContent(sectionId, spread, result) {
+    const section = getSectionInfo(sectionId);
 
     return (
-        `📖 **${section.name}**\n` +
+        `📖 **${section.emoji} ${section.name}**\n` +
         `Collected: **${result.totalOwned}/${result.totalCards}**` +
         ` • Spread: **${spread + 1}/${result.totalSpreads}**`
     );
@@ -514,25 +567,25 @@ module.exports = {
         try {
             const user = economy.getUser(interaction.user.id);
 
-            let category = 'normal';
+            let sectionId = 'normal';
             let spread = 0;
 
             let result = await generateBinder(
                 user,
-                category,
+                sectionId,
                 spread
             );
 
             spread = result.spread;
 
             const message = await interaction.editReply({
-                content: buildContent(category, spread, result),
+                content: buildContent(sectionId, spread, result),
                 files: [{
                     attachment: result.buffer,
                     name: 'binder.png'
                 }],
                 components: buildComponents(
-                    category,
+                    sectionId,
                     spread,
                     result.totalSpreads
                 )
@@ -555,11 +608,23 @@ module.exports = {
                             ''
                         );
 
-                        if (!SECTION_INFO[selected]) {
+                        if (!DEFAULT_SECTIONS[selected]) {
                             return i.deferUpdate();
                         }
 
-                        category = selected;
+                        sectionId = selected;
+                        spread = 0;
+                    } else if (i.customId === 'binder_custom_section') {
+                        const selected = i.values[0];
+
+                        if (!getSectionInfo(selected)) {
+                            return i.reply({
+                                content: 'That Binder section no longer exists.',
+                                ephemeral: true
+                            });
+                        }
+
+                        sectionId = selected;
                         spread = 0;
                     } else {
                         return;
@@ -569,7 +634,7 @@ module.exports = {
 
                     result = await generateBinder(
                         currentUser,
-                        category,
+                        sectionId,
                         spread
                     );
 
@@ -577,7 +642,7 @@ module.exports = {
 
                     await i.update({
                         content: buildContent(
-                            category,
+                            sectionId,
                             spread,
                             result
                         ),
@@ -587,7 +652,7 @@ module.exports = {
                         }],
                         attachments: [],
                         components: buildComponents(
-                            category,
+                            sectionId,
                             spread,
                             result.totalSpreads
                         )

@@ -4,6 +4,7 @@ const path = require('node:path');
 
 const economy = require('./economy');
 const cards = require('./cards');
+const categorySystem = require('./categories');
 
 const dataFolder = path.join(__dirname, '..', 'data');
 const marketFile = path.join(dataFolder, 'cardshop.json');
@@ -37,7 +38,13 @@ function readMarket() {
     }
 
     try {
-        return JSON.parse(fs.readFileSync(marketFile, 'utf8'));
+        const data = JSON.parse(fs.readFileSync(marketFile, 'utf8'));
+
+        if (!data || !Array.isArray(data.items)) {
+            throw new Error();
+        }
+
+        return data;
     } catch {
         throw new Error('cardshop.json contains invalid JSON.');
     }
@@ -62,7 +69,9 @@ function validatePrice(price) {
         price < 1 ||
         price > 1000000000
     ) {
-        throw new Error('Price must be a whole number between 1 and 1 billion.');
+        throw new Error(
+            'Price must be a whole number between 1 and 1 billion.'
+        );
     }
 }
 
@@ -95,6 +104,7 @@ function getMarketValue(basePrice, supply) {
 
 function getListing(cardId) {
     const market = readMarket();
+
     const item = market.items.find(
         entry => entry.cardId === cardId
     );
@@ -152,6 +162,7 @@ function editBasePrice(cardId, basePrice) {
     validatePrice(basePrice);
 
     const market = readMarket();
+
     const item = market.items.find(
         entry => entry.cardId === cardId
     );
@@ -195,8 +206,23 @@ function setEnabled(enabled) {
     return market.enabled;
 }
 
-function getBasePriceForCategory(category) {
-    return DEFAULT_BASE_PRICES[category] || 100;
+function getBasePriceForCategory(categoryId) {
+    const category = categorySystem.getCategory(categoryId);
+
+    if (category) {
+        if (
+            Number.isSafeInteger(category.basePrice) &&
+            category.basePrice > 0
+        ) {
+            return category.basePrice;
+        }
+
+        const section = category.binderSection || category.id;
+
+        return DEFAULT_BASE_PRICES[section] || 100;
+    }
+
+    return DEFAULT_BASE_PRICES[categoryId] || 100;
 }
 
 module.exports = {
