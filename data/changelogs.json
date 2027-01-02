@@ -200,6 +200,42 @@
           ]
         }
       ]
+    },
+    {
+  "version": "V1.6.0",
+  "title": "Admin Panel Improvements",
+  "summary": "A major improvement to MossBot's Admin Panel, with management fixes, improved templates and more reliable shop functionality.",
+  "sections": [
+    {
+      "name": "Improvements",
+      "items": [
+        "Improved Admin Panel management for cards, packs, gifts and categories.",
+        "Improved card, pack, odds and gift templates.",
+        "Improved category editing and management.",
+        "Improved Special Shop and Card Shop management."
+      ]
+    },
+    {
+      "name": "Bug Fixes",
+      "items": [
+        "Fixed economy management errors.",
+        "Fixed pack management issues.",
+        "Fixed Card Shop purchases not processing correctly.",
+        "Fixed circular dependency issues between economy, packs and admin utilities."
+      ]
+    },
+    {
+      "name": "Testing",
+      "items": [
+        "Confirmed pack creation, deletion and opening work.",
+        "Confirmed pack odds editing works.",
+        "Confirmed gift creation and deletion work.",
+        "Confirmed category management works.",
+        "Confirmed Card Shop purchases work.",
+        "Tested Special Shop, Daily Shop, Weekly Rewards and announcements."
+      ]
     }
+  ]
+}
   ]
 }
