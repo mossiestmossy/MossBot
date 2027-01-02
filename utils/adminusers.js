@@ -1,79 +1,180 @@
+const USER_ACTIONS = [
+    'givecoins',
+    'removecoins',
+    'setcoins',
+    'givecard',
+    'removecard',
+    'sendgiftuser'
+];
 
-async function resolveUserId(guild, input) {
+function normalise(value) {
+    return String(value || '').trim().toLowerCase();
+}
+
+async function resolveUser(guild, input) {
     const value = String(input || '').trim();
 
     if (!value) {
-        throw new Error('Enter a Discord username or user ID.');
+        throw new Error(
+            'Enter a Discord username, display name, mention or user ID.'
+        );
     }
 
-    // Accept Discord IDs and mentions.
-    const id = value.replace(/^<@!?(\d+)>$/, '$1');
+    const mention = value.match(/^<@!?(\d+)>$/);
+    const userId = mention ? mention[1] : value;
 
-    if (/^\d{17,20}$/.test(id)) {
-        return id;
+    if (/^\d{17,20}$/.test(userId)) {
+        if (!guild) {
+            return {
+                id: userId,
+                username: null,
+                displayName: null,
+                globalName: null
+            };
+        }
+
+        try {
+            const member = await guild.members.fetch(userId);
+
+            return {
+                id: member.id,
+                username: member.user.username,
+                displayName: member.displayName,
+                globalName: member.user.globalName || null
+            };
+        } catch {
+            return {
+                id: userId,
+                username: null,
+                displayName: null,
+                globalName: null
+            };
+        }
     }
 
     if (!guild) {
         throw new Error(
-            'Username lookup is only available inside a server. Use a Discord user ID instead.'
+            'Username lookup requires a Discord server. Use a user ID instead.'
         );
     }
 
-    let matches;
+    let members;
 
     try {
-        matches = await guild.members.search({
+        members = await guild.members.search({
             query: value,
-            limit: 10
+            limit: 100
         });
+    } catch (error) {
+        console.error('Discord member search failed:', error);
+
+        throw new Error(
+            'Discord could not search server members. Check the bot permissions or use a Discord user ID.'
+        );
+    }
+
+    const search = normalise(value);
+
+    const exactMatches = [...members.values()].filter(member => {
+        return (
+            normalise(member.user.username) === search ||
+            normalise(member.displayName) === search ||
+            normalise(member.user.globalName) === search
+        );
+    });
+
+    const uniqueMatches = [
+        ...new Map(
+            exactMatches.map(member => [member.id, member])
+        ).values()
+    ];
+
+    if (uniqueMatches.length === 0) {
+        throw new Error(
+            `No exact username or display-name match was found for "${value}".`
+        );
+    }
+
+    if (uniqueMatches.length > 1) {
+        throw new Error(
+            `Multiple players match "${value}". Please use their Discord user ID.`
+        );
+    }
+
+    const member = uniqueMatches[0];
+
+    return {
+        id: member.id,
+        username: member.user.username,
+        displayName: member.displayName,
+        globalName: member.user.globalName || null
+    };
+}
+
+async function resolveUserId(guild, input) {
+    const user = await resolveUser(guild, input);
+    return user.id;
+}
+
+async function getUserDisplayName(guild, userId) {
+    if (!guild) {
+        return `<@${userId}>`;
+    }
+
+    try {
+        const member = await guild.members.fetch(userId);
+
+        return (
+            member.displayName ||
+            member.user.globalName ||
+            member.user.username
+        );
     } catch {
-        throw new Error(
-            'Could not search server members. Try using their Discord user ID.'
-        );
+        return `<@${userId}>`;
     }
-
-    const exactMatches = [...matches.values()].filter(member =>
-        member.user.username.toLowerCase() === value.toLowerCase() ||
-        member.displayName.toLowerCase() === value.toLowerCase()
-    );
-
-    if (exactMatches.length === 0) {
-        throw new Error(
-            `Couldn't find an exact match for "${value}" in this server.`
-        );
-    }
-
-    if (exactMatches.length > 1) {
-        throw new Error(
-            `More than one member matches "${value}". Please use their Discord user ID.`
-        );
-    }
-
-    return exactMatches[0].id;
 }
 
 async function withResolvedUserId(interaction) {
-    const actions = [
-        'givecoins',
-        'removecoins',
-        'setcoins',
-        'givecard',
-        'removecard',
-        'sendgiftuser'
-    ];
-
     if (!interaction.customId?.startsWith('adminmodal_')) {
         return interaction;
     }
 
-    const action = interaction.customId.slice('adminmodal_'.length);
+    const action = interaction.customId.slice(
+        'adminmodal_'.length
+    );
 
-    if (!actions.includes(action)) {
+    if (!USER_ACTIONS.includes(action)) {
         return interaction;
     }
 
-    const input = interaction.fields.getTextInputValue('userId');
-    const resolvedId = await resolveUserId(interaction.guild, input);
+    let resolvedUser;
+
+    try {
+        const input = interaction.fields.getTextInputValue('userId');
+
+        resolvedUser = await resolveUser(
+            interaction.guild,
+            input
+        );
+    } catch (error) {
+        return new Proxy(interaction, {
+            get(target, property) {
+                if (property === 'resolutionError') {
+                    return error;
+                }
+
+                const value = Reflect.get(
+                    target,
+                    property,
+                    target
+                );
+
+                return typeof value === 'function'
+                    ? value.bind(target)
+                    : value;
+            }
+        });
+    }
 
     const originalFields = interaction.fields;
 
@@ -81,12 +182,19 @@ async function withResolvedUserId(interaction) {
         get(target, property) {
             if (property === 'getTextInputValue') {
                 return id => {
-                    if (id === 'userId') return resolvedId;
+                    if (id === 'userId') {
+                        return resolvedUser.id;
+                    }
+
                     return target.getTextInputValue(id);
                 };
             }
 
-            const value = Reflect.get(target, property, target);
+            const value = Reflect.get(
+                target,
+                property,
+                target
+            );
 
             return typeof value === 'function'
                 ? value.bind(target)
@@ -100,7 +208,19 @@ async function withResolvedUserId(interaction) {
                 return fieldsProxy;
             }
 
-            const value = Reflect.get(target, property, target);
+            if (property === 'resolvedUser') {
+                return resolvedUser;
+            }
+
+            if (property === 'resolutionError') {
+                return null;
+            }
+
+            const value = Reflect.get(
+                target,
+                property,
+                target
+            );
 
             return typeof value === 'function'
                 ? value.bind(target)
@@ -110,6 +230,8 @@ async function withResolvedUserId(interaction) {
 }
 
 module.exports = {
+    resolveUser,
     resolveUserId,
+    getUserDisplayName,
     withResolvedUserId
 };
